@@ -14,6 +14,7 @@ import { ExamManagementModule } from "./exam-management/exam-management.module";
 import { CmsModule } from "./cms/cms.module";
 import { AdminModule } from "./admin/admin.module";
 import { QuestionBankModule } from "./question-bank/question-bank.module";
+import { AssessmentModule } from "./assessment/assessment.module";
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { QuestionBankModule } from "./question-bank/question-bank.module";
     CmsModule,
     AdminModule,
     QuestionBankModule,
+    AssessmentModule,
   ],
   controllers: [HealthController],
 })

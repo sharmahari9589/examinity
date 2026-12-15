@@ -36,6 +36,40 @@ export class QuestionConsumersService {
       ),
     };
   }
+  /** Searches only published M4 versions and removes answer keys from candidate results. */
+  async searchCandidates(query: {
+    query?: string; question_type?: string; difficulty?: string; language_code?: string;
+    exam_id?: string; exam_cycle_id?: string; subject_id?: string; topic_id?: string; chapter_id?: string; year?: number; tag?: string;
+    page?: number; pageSize?: number;
+  }) {
+    const page = Math.max(1, query.page ?? 1), limit = Math.min(100, Math.max(1, query.pageSize ?? 25));
+    const versionWhere = {
+      status: "PUBLISHED",
+      ...(query.question_type ? { questionType: query.question_type } : {}),
+      ...(query.difficulty ? { difficulty: query.difficulty } : {}),
+      ...(query.year ? { questionYear: query.year } : {}),
+      ...(query.tag ? { tagMappings: { some: { tag: { name: { contains: query.tag, mode: "insensitive" as const } } } } } : {}),
+      ...(query.language_code ? { languages: { some: { languageCode: query.language_code } } } : {}),
+      ...(query.exam_id || query.exam_cycle_id || query.subject_id || query.topic_id || query.chapter_id
+        ? { classifications: { some: { ...(query.exam_id ? { examId: query.exam_id } : {}), ...(query.exam_cycle_id ? { examCycleId: query.exam_cycle_id } : {}), ...(query.subject_id ? { subjectId: query.subject_id } : {}), ...(query.topic_id ? { topicId: query.topic_id } : {}), ...(query.chapter_id ? { chapterId: query.chapter_id } : {}) } } }
+        : {}),
+    };
+    const where = {
+      status: "PUBLISHED", deletedAt: null, currentPublishedVersionId: { not: null },
+      versions: { some: versionWhere },
+      ...(query.query ? { OR: [{ questionCode: { contains: query.query.trim(), mode: "insensitive" as const } }, { versions: { some: { ...versionWhere, languages: { some: { stem: { path: ["text"], string_contains: query.query.trim() } } } } } }] } : {}),
+    };
+    const [total, records] = await Promise.all([
+      this.prisma.questionBankQuestion.count({ where }),
+      this.prisma.questionBankQuestion.findMany({ where, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], skip: (page - 1) * limit, take: limit, include: { versions: { where: versionWhere, include } } }),
+    ]);
+    const data = records.map((record) => {
+      const version = record.versions.find((item) => item.id === record.currentPublishedVersionId);
+      if (!version) return null;
+      return { question_id: record.id, question_code: record.questionCode, version_id: version.id, question_type: version.questionType, difficulty: version.difficulty, default_language: version.defaultLanguage, languages: version.languages.map(({ answer: _answer, ...language }) => language), classifications: version.classifications };
+    }).filter(Boolean);
+    return { data, pagination: { page, limit, total, total_pages: Math.ceil(total / limit) } };
+  }
   async registerUsage(dto: RegisterQuestionUsageDto) {
     await this.version(dto.question_id, dto.version_id);
     const usage = await this.prisma.questionBankUsage.upsert({

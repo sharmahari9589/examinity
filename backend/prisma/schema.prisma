@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "media", "platform", "audit", "notification", "exam", "cms", "question_bank"]
+  schemas  = ["identity", "media", "platform", "audit", "notification", "exam", "cms", "question_bank", "assessment"]
 }
 
 model User {
@@ -1649,4 +1649,107 @@ model CmsContentTranslation {
   @@unique([contentItemId, locale])
   @@map("cms_content_translations")
   @@schema("cms")
+}
+
+/// Stable assessment identity; versioned configuration is stored separately.
+model Assessment {
+  id                    String   @id @default(uuid()) @db.Uuid
+  code                  String   @unique @db.VarChar(80)
+  title                 String   @db.VarChar(250)
+  description           String?
+  assessmentType        String   @map("assessment_type") @db.VarChar(40)
+  status                String   @default("DRAFT") @db.VarChar(30)
+  examId                String?  @map("exam_id") @db.Uuid
+  examCycleId           String?  @map("exam_cycle_id") @db.Uuid
+  productKey            String?  @map("product_key") @db.VarChar(80)
+  scopeType             String   @default("EXAM") @map("scope_type") @db.VarChar(30)
+  scopeId               String?  @map("scope_id") @db.Uuid
+  currentDraftVersionId String?  @map("current_draft_version_id") @db.Uuid
+  currentPublishedVersionId String? @map("current_published_version_id") @db.Uuid
+  createdBy             String   @map("created_by") @db.Uuid
+  updatedBy             String   @map("updated_by") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt             DateTime? @map("deleted_at") @db.Timestamptz(6)
+  versions              AssessmentVersion[]
+  @@index([status, createdAt(sort: Desc)], map: "assessments_status_created_idx")
+  @@index([examId, examCycleId], map: "assessments_exam_cycle_idx")
+  @@map("assessments")
+  @@schema("assessment")
+}
+
+/// Immutable version boundary; only DRAFT versions can be configured.
+model AssessmentVersion {
+  id                     String   @id @default(uuid()) @db.Uuid
+  assessmentId           String   @map("assessment_id") @db.Uuid
+  versionNumber          Int      @map("version_number")
+  status                 String   @default("DRAFT") @db.VarChar(30)
+  changeSummary          String?  @map("change_summary")
+  durationSeconds        Int?     @map("duration_seconds")
+  maxAttempts            Int?     @map("max_attempts")
+  randomizeQuestions     Boolean  @default(false) @map("randomize_questions")
+  randomizeOptions       Boolean  @default(false) @map("randomize_options")
+  allowPause             Boolean  @default(false) @map("allow_pause")
+  allowNavigation        Boolean  @default(true) @map("allow_navigation")
+  allowBackNavigation    Boolean  @default(true) @map("allow_back_navigation")
+  showResultImmediately  Boolean  @default(false) @map("show_result_immediately")
+  resultReleaseAt        DateTime? @map("result_release_at") @db.Timestamptz(6)
+  availableFrom          DateTime? @map("available_from") @db.Timestamptz(6)
+  availableUntil         DateTime? @map("available_until") @db.Timestamptz(6)
+  createdBy              String   @map("created_by") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  assessment             Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  sections               AssessmentSection[]
+  @@unique([assessmentId, versionNumber], map: "assessment_versions_assessment_number_key")
+  @@index([assessmentId, status], map: "assessment_versions_assessment_status_idx")
+  @@map("assessment_versions")
+  @@schema("assessment")
+}
+
+/// Ordered section and question-selection rules for an assessment version.
+model AssessmentSection {
+  id                       String   @id @default(uuid()) @db.Uuid
+  versionId                String   @map("version_id") @db.Uuid
+  code                     String   @db.VarChar(80)
+  title                    String   @db.VarChar(250)
+  displayOrder             Int      @map("display_order")
+  questionSelectionMode    String   @default("FIXED") @map("question_selection_mode") @db.VarChar(20)
+  questionCount            Int?     @map("question_count")
+  durationSeconds          Int?     @map("duration_seconds")
+  marksPerQuestion         Decimal? @map("marks_per_question") @db.Decimal(10, 3)
+  negativeMarksPerQuestion Decimal? @map("negative_marks_per_question") @db.Decimal(10, 3)
+  scoringMethod            String   @default("STANDARD") @map("scoring_method") @db.VarChar(30)
+  selectionFilters         Json?    @map("selection_filters") @db.JsonB
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version                  AssessmentVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  questions                AssessmentQuestion[]
+  @@unique([versionId, code], map: "assessment_sections_version_code_key")
+  @@unique([versionId, displayOrder], map: "assessment_sections_version_order_key")
+  @@index([versionId, displayOrder], map: "assessment_sections_version_order_idx")
+  @@map("assessment_sections")
+  @@schema("assessment")
+}
+
+/// Pinned M4 question version and snapshots used to keep assessment content stable.
+model AssessmentQuestion {
+  id                String   @id @default(uuid()) @db.Uuid
+  sectionId         String   @map("section_id") @db.Uuid
+  questionId        String   @map("question_id") @db.Uuid
+  questionVersionId String   @map("question_version_id") @db.Uuid
+  languageCode      String   @map("language_code") @db.VarChar(20)
+  displayOrder      Int      @map("display_order")
+  marks             Decimal? @db.Decimal(10, 3)
+  negativeMarks     Decimal? @map("negative_marks") @db.Decimal(10, 3)
+  contentSnapshot   Json     @map("content_snapshot") @db.JsonB
+  answerSnapshot    Json     @map("answer_snapshot") @db.JsonB
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  section           AssessmentSection @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  @@unique([sectionId, questionVersionId], map: "assessment_questions_section_version_key")
+  @@unique([sectionId, displayOrder], map: "assessment_questions_section_order_key")
+  @@index([questionId, questionVersionId], map: "assessment_questions_question_version_idx")
+  @@map("assessment_questions")
+  @@schema("assessment")
 }

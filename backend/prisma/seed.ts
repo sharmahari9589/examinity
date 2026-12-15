@@ -28,6 +28,7 @@ import {
   allAdminPermissionCodes,
   examManagementPermissionCodes,
   questionBankFirstSlicePermissionCodes,
+  assessmentEnginePermissionCodes,
 } from "../src/roles/baseline-permissions";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -160,6 +161,13 @@ const permissionNames: Record<string, string> = {
   "cms.report.read": "View CMS reports",
   "cms.source.read": "View CMS source references",
   "cms.source.manage": "Manage CMS source references",
+  "assessment.read": "View assessments and assessment versions",
+  "assessment.create": "Create assessment drafts",
+  "assessment.update": "Update assessment metadata",
+  "assessment.delete": "Delete draft assessments",
+  "assessment.version.create": "Create assessment versions",
+  "assessment.configure": "Configure assessment settings and sections",
+  "assessment.question.select": "Select published questions for assessments",
 };
 
 // Derive module/resource/action from the permission code (admin.resource.action).
@@ -362,7 +370,7 @@ async function main() {
   // AUTHENTICATED_USER receives no administrative permissions.
   const grants: Record<string, readonly string[]> = {
     ADMIN: baselineAdminPermissionCodes,
-    SUPER_ADMIN: [...allAdminPermissionCodes, ...examManagementPermissionCodes, ...questionBankFirstSlicePermissionCodes],
+    SUPER_ADMIN: [...allAdminPermissionCodes, ...examManagementPermissionCodes, ...questionBankFirstSlicePermissionCodes, ...assessmentEnginePermissionCodes],
   };
 
   console.info("Seeding role-permission grants…");

@@ -218,3 +218,9 @@ export const questionBankFirstSlicePermissionCodes = [
   "question.configure",
   "question.import",
 ] as const;
+
+/** Module 5 assessment authoring permissions for the Day 1/2 API slice. */
+export const assessmentEnginePermissionCodes = [
+  "assessment.read", "assessment.create", "assessment.update", "assessment.delete",
+  "assessment.version.create", "assessment.configure", "assessment.question.select",
+] as const;
