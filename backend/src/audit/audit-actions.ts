@@ -120,6 +120,11 @@ export const AuditAction = {
 
   // ── Security ──────────────────────────────────────────────────────────────
   /** A request was denied by the authentication or authorization layer. */
+  // Module 3 workflows for externally owned module resources.
+  EXTERNAL_WORKFLOW_SUBMITTED: "EXTERNAL_WORKFLOW_SUBMITTED",
+  EXTERNAL_WORKFLOW_ASSIGNED: "EXTERNAL_WORKFLOW_ASSIGNED",
+  EXTERNAL_WORKFLOW_DECIDED: "EXTERNAL_WORKFLOW_DECIDED",
+
   ACCESS_DENIED: "ACCESS_DENIED",
 } as const;
 
