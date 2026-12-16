@@ -38,12 +38,11 @@ export class QuestionBankConfigurationService {
         settingName: dto.key,
         category: "QUESTION_BANK",
         valueJson: dto.value as Prisma.InputJsonValue,
-        valueType: "JSON",
+        valueType: "OBJECT",
         description: dto.reason ?? null,
         isSensitive: false,
         isEditable: true,
         status: "ACTIVE",
-        createdBy: actor.id,
         updatedBy: actor.id,
       },
       update: {

@@ -1410,21 +1410,40 @@ model CmsWorkflowInstance {
   @@schema("cms")
 }
 
+/// M3-owned workflow state for resources owned by other platform modules.
 model CmsExternalWorkflow {
-  id                String   @id @default(uuid()) @db.Uuid
-  resourceType      String   @map("resource_type") @db.VarChar(80)
-  resourceId        String   @map("resource_id") @db.Uuid
-  workflowType      String   @map("workflow_type") @db.VarChar(80)
-  state             String   @db.VarChar(40)
-  assignedToUserId  String?  @map("assigned_to_user_id") @db.Uuid
-  submittedByUserId String   @map("submitted_by_user_id") @db.Uuid
-  submittedAt       DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                String                     @id @default(uuid()) @db.Uuid
+  resourceType      String                     @map("resource_type") @db.VarChar(80)
+  resourceId        String                     @map("resource_id") @db.Uuid
+  workflowType      String                     @map("workflow_type") @db.VarChar(80)
+  state             String                     @db.VarChar(40)
+  assignedToUserId  String?                    @map("assigned_to_user_id") @db.Uuid
+  submittedByUserId String                     @map("submitted_by_user_id") @db.Uuid
+  submittedAt       DateTime                   @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  events            CmsExternalWorkflowEvent[]
 
   @@unique([resourceType, resourceId])
-  @@index([state, assignedToUserId])
+  @@index([state, assignedToUserId], map: "cms_external_workflows_state_assignee_idx")
   @@map("cms_external_workflows")
+  @@schema("cms")
+}
+
+/// Append-only lifecycle history for externally owned workflow resources.
+model CmsExternalWorkflowEvent {
+  id             String              @id @default(uuid()) @db.Uuid
+  workflowId     String              @map("workflow_id") @db.Uuid
+  eventType      String              @map("event_type") @db.VarChar(40)
+  previousState  String?             @map("previous_state") @db.VarChar(40)
+  nextState      String?             @map("next_state") @db.VarChar(40)
+  actorUserId    String              @map("actor_user_id") @db.Uuid
+  comments       String?
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  workflow       CmsExternalWorkflow @relation(fields: [workflowId], references: [id], onDelete: Restrict)
+
+  @@index([workflowId, createdAt], map: "cms_external_workflow_events_timeline_idx")
+  @@map("cms_external_workflow_events")
   @@schema("cms")
 }
 

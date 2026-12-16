@@ -13,7 +13,7 @@ export class CategoriesService {
     return { data };
   }
   async save(id: string | undefined, d: CategoryDto) {
-    if (d.parentId === id) throw new ConflictException({ code: "category_self_parent" });
+    if (id && d.parentId === id) throw new ConflictException({ code: "category_self_parent" });
     if (d.parentId) {
       await this.get(d.parentId);
       if (id) {

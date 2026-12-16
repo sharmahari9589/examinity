@@ -91,11 +91,11 @@ export class AssessmentService {
   /** Configures random question selection criteria for a draft section. */
   async setRandomSelection(id: string, versionId: string, sectionId: string, dto: RandomSelectionDto) { await this.requireDraftVersion(id, versionId); await this.requireSection(versionId, sectionId); return { data: await this.prisma.assessmentSection.update({ where: { id: sectionId }, data: { questionSelectionMode: "RANDOM", questionCount: dto.questionCount, selectionFilters: dto.filters as Prisma.InputJsonValue } }) }; }
   /** Finds eligible published M4 content through its consumer adapter, never M4 tables directly. */
-  async questionCandidates(id: string, versionId: string, query: QuestionCandidatesDto) { await this.requireDraftVersion(id, versionId); return this.questions.searchCandidates(query); }
+  async questionCandidates(id: string, versionId: string, query: QuestionCandidatesDto) { await this.requireDraftVersion(id, versionId); return this.questions.searchPublishedCandidates(query); }
   /** Samples a question pool for review without persisting selections. */
   async randomizePreview(id: string, versionId: string, sectionId: string, count: number, filters: QuestionCandidatesDto) {
     await this.requireDraftVersion(id, versionId); await this.requireSection(versionId, sectionId);
-    const pool = await this.questions.searchCandidates({ ...filters, page: 1, pageSize: 100 });
+    const pool = await this.questions.searchPublishedCandidates({ ...filters, page: 1, pageSize: 100 });
     const candidates = [...pool.data];
     for (let i = candidates.length - 1; i > 0; i--) { const j = randomInt(i + 1); [candidates[i], candidates[j]] = [candidates[j], candidates[i]]; }
     if (count > candidates.length) throw new UnprocessableEntityException("Requested preview count exceeds the eligible published question pool");
