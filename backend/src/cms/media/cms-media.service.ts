@@ -5,7 +5,11 @@ import { AttachMediaDto, UpdateContentMediaDto } from "./cms-media.dto";
 export class CmsMediaService {
   constructor(private readonly prisma: PrismaService) {}
   async list() {
-    return { data: await this.prisma.mediaAsset.findMany({ where: { status: "AVAILABLE" }, orderBy: { createdAt: "desc" } }) };
+    const rows = await this.prisma.mediaAsset.findMany({
+      where: { status: "AVAILABLE" },
+      orderBy: { createdAt: "desc" },
+    });
+    return { data: rows.map((m) => ({ ...m, fileSizeBytes: Number(m.fileSizeBytes) })) };
   }
   async attach(revisionId: string, dto: AttachMediaDto) {
     const [revision, media] = await Promise.all([

@@ -171,6 +171,7 @@ export const allAdminPermissionCodes = [
   ...baselineAdminPermissionCodes,
   ...withheldAdminPermissionCodes,
   ...cmsFirstTwentyPermissions,
+  "media.upload",
 ] as const;
 
 /** Module 2 permission codes used by examination-management API guards. */
@@ -217,4 +218,5 @@ export const questionBankFirstSlicePermissionCodes = [
   "question.restore",
   "question.configure",
   "question.import",
+  "question.answer.read",
 ] as const;

@@ -40,6 +40,7 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: data
 const permissionNames: Record<string, string> = {
   // Dashboard (D11)
   "admin.dashboard.view": "View admin dashboard",
+  "media.upload": "Upload media",
 
   // User management (D2, D8)
   "admin.users.view": "View users",
