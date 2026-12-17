@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
+import "dotenv/config";
 
-const issuer = "http://127.0.0.1:4011";
-const api = "http://localhost:4000/api/v1";
+if (!process.env.DEV_MOCK_AUTH_BASE_URL) throw new Error("DEV_MOCK_AUTH_BASE_URL must be set before running the client demo check.");
+if (!process.env.API_BASE_URL) throw new Error("API_BASE_URL must be set before running the client demo check.");
+const issuer = new URL(process.env.DEV_MOCK_AUTH_BASE_URL);
+const apiRoot = new URL(process.env.API_BASE_URL);
+const api = new URL("/api/v1", apiRoot);
 
 async function call(method, path, token, body, headers = {}) {
   const response = await fetch(`${api}${path}`, {
@@ -69,10 +73,10 @@ async function main() {
     passwordlessToken("email", { email: "email.demo@example.test" }),
     passwordlessToken("sms", { phone_number: "+15555550123" }),
   ]);
-  const live = await fetch("http://localhost:4000/health/live");
+  const live = await fetch(new URL("/health/live", apiRoot));
   if (!live.ok) throw new Error("API liveness is unavailable");
   console.log(`GET /health/live -> ${live.status}`);
-  const ready = await fetch("http://localhost:4000/health/ready");
+  const ready = await fetch(new URL("/health/ready", apiRoot));
   if (!ready.ok) throw new Error(`API readiness is unavailable (${ready.status})`);
   console.log(`GET /health/ready -> ${ready.status}`);
 

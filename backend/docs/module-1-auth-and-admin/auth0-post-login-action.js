@@ -1,10 +1,11 @@
 /**
  * Auth0 Dashboard > Actions > Library > Create Post Login Action.
  * Add this Action to the Login flow for the Examinity development tenant.
- * Keep the namespace identical to AUTH0_CLAIM_NAMESPACE in the Nest API.
+ * Add CLAIM_NAMESPACE as an Action secret matching AUTH0_CLAIM_NAMESPACE in the Nest API.
  */
 exports.onExecutePostLogin = async (event, api) => {
-  const namespace = "https://examinity.in/";
+  const namespace = (event.secrets.CLAIM_NAMESPACE || "").replace(/\/?$/, "/");
+  if (!namespace) throw new Error("Configure the CLAIM_NAMESPACE Action secret.");
   const source = event.user;
   const claims = {
     email: source.email,

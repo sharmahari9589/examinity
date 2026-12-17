@@ -1,35 +1,55 @@
 import { spawn } from "node:child_process";
 import { Client } from "pg";
 import { setTimeout as delay } from "node:timers/promises";
+import "dotenv/config";
 
-const adminUrl = "postgresql://postgres:admin@localhost:5432/postgres";
-const demoUrl = "postgresql://postgres:admin@localhost:5432/examinity?schema=public";
+const demoUrl = process.env.DATABASE_URL;
+if (!demoUrl) throw new Error("DATABASE_URL must be set before running the client demo.");
+const databaseUrl = new URL(demoUrl);
+const databaseName = decodeURIComponent(databaseUrl.pathname.slice(1));
+if (!databaseName) throw new Error("DATABASE_URL must include a database name.");
+const adminDatabaseUrl = new URL(demoUrl);
+adminDatabaseUrl.pathname = "/postgres";
+adminDatabaseUrl.search = "";
+const apiUrlValue = process.env.API_BASE_URL;
+const issuerUrlValue = process.env.DEV_MOCK_AUTH_BASE_URL;
+const apiAudience = process.env.API_AUDIENCE;
+const claimNamespace = process.env.AUTH0_CLAIM_NAMESPACE;
+if (!apiUrlValue) throw new Error("API_BASE_URL must be set before running the client demo.");
+if (!issuerUrlValue) throw new Error("DEV_MOCK_AUTH_BASE_URL must be set before running the client demo.");
+if (!apiAudience) throw new Error("API_AUDIENCE must be set before running the client demo.");
+if (!claimNamespace) throw new Error("AUTH0_CLAIM_NAMESPACE must be set before running the client demo.");
+const apiUrl = new URL(apiUrlValue);
+const apiOrigin = apiUrl.origin;
+const apiPort = process.env.API_PORT || apiUrl.port || (apiUrl.protocol === "https:" ? "443" : "80");
+const apiBase = apiOrigin;
+const issuerUrl = new URL(issuerUrlValue);
+const issuerBaseUrl = `${issuerUrl.origin}/`;
 const env = {
   ...process.env,
   DATABASE_URL: demoUrl,
-  AUTH0_ISSUER_BASE_URL: "http://127.0.0.1:4011/",
-  API_AUDIENCE: "https://examinity-backend-api",
-  AUTH0_CLAIM_NAMESPACE: process.env.AUTH0_CLAIM_NAMESPACE || "https://examinity.in/",
+  AUTH0_ISSUER_BASE_URL: issuerBaseUrl,
+  API_AUDIENCE: apiAudience,
+  AUTH0_CLAIM_NAMESPACE: claimNamespace,
   AUTH0_ADMIN_CLIENT_ID: process.env.AUTH0_ADMIN_CLIENT_ID || "local-admin-client-id",
   STORAGE_ENDPOINT: "local",
   TERMS_VERSION: "v1",
   NODE_ENV: "development",
-  API_PORT: "4000",
-  CORS_ORIGINS: "http://localhost:3000",
+  API_PORT: String(apiPort),
+  API_BASE_URL: apiBase,
+  DEV_MOCK_AUTH_BASE_URL: issuerBaseUrl,
 };
-const issuerUrl = "http://127.0.0.1:4011";
-const apiUrl = "http://localhost:4000";
 const children = [];
 let reusedExistingApi = false;
 const pnpm = (...args) => ["pnpm", "--config.verify-deps-before-run=false", ...args];
 
 async function ensureDatabase() {
-  const client = new Client({ connectionString: adminUrl });
+  const client = new Client({ connectionString: adminDatabaseUrl.toString() });
   await client.connect();
-  const found = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", ["examinity"]);
-  if (found.rowCount === 0) await client.query("CREATE DATABASE examinity");
+  const found = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [databaseName]);
+  if (found.rowCount === 0) await client.query(`CREATE DATABASE "${databaseName.replaceAll('"', '""')}"`);
   await client.end();
-  console.log("PostgreSQL database examinity is ready (career_guidance was not changed).");
+  console.log(`PostgreSQL database ${databaseName} is ready (career_guidance was not changed).`);
 }
 
 function run(command, args) {
@@ -100,12 +120,12 @@ async function main() {
   await run("corepack", pnpm("exec", "tsx", "scripts/seed-client-demo-role.ts"));
 
   try {
-    await waitFor(`${issuerUrl}/.well-known/openid-configuration`, "Existing mock issuer");
+    await waitFor(new URL("/.well-known/openid-configuration", issuerUrl), "Existing mock issuer");
   } catch {
     start("corepack", pnpm("dev:mock-auth"));
-    await waitFor(`${issuerUrl}/.well-known/openid-configuration`, "Mock issuer");
+    await waitFor(new URL("/.well-known/openid-configuration", issuerUrl), "Mock issuer");
   }
-  const passwordlessProbe = await fetch(`${issuerUrl}/mock/passwordless/start`, {
+  const passwordlessProbe = await fetch(new URL("/mock/passwordless/start", issuerUrl), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ connection: "email", email: "email.demo@example.test" }),
@@ -113,26 +133,26 @@ async function main() {
   const passwordlessProbeBody = await passwordlessProbe.json().catch(() => ({}));
   if (!passwordlessProbe.ok || passwordlessProbeBody.delivery !== "mock_only")
     throw new Error(
-      "The issuer on port 4011 is an older mock. Stop that issuer and restart `corepack pnpm client:demo` from this checkout to enable local email/phone OTP demos.",
+      `The issuer at ${issuerUrl.origin} is an older mock. Stop that issuer and restart \`corepack pnpm client:demo\` from this checkout to enable local email/phone OTP demos.`,
     );
   await run("corepack", pnpm("build"));
   try {
-    await waitFor(`${apiUrl}/health/ready`, "Existing API");
+    await waitFor(new URL("/health/ready", apiBase), "Existing API");
     reusedExistingApi = true;
   } catch {
     start("corepack", pnpm("start"));
-    await waitFor(`${apiUrl}/health/live`, "API liveness");
-    await waitFor(`${apiUrl}/health/ready`, "API readiness");
+    await waitFor(new URL("/health/live", apiBase), "API liveness");
+    await waitFor(new URL("/health/ready", apiBase), "API readiness");
   }
 
-  const tokenResponse = await json("POST", `${issuerUrl}/oauth/token`, null, { profile: "admin" });
+  const tokenResponse = await json("POST", new URL("/oauth/token", issuerUrl), null, { profile: "admin" });
   const token = tokenResponse.body.access_token;
   if (!token)
     throw new Error(
-      "The issuer on port 4011 does not support the passwordless admin profile. Restart the local mock issuer from this checkout.",
+        `The issuer at ${issuerUrl.origin} does not support the passwordless admin profile. Restart the local mock issuer from this checkout.`,
     );
 
-  const sync = await json("POST", `${apiUrl}/api/v1/auth/sync`, token, {
+  const sync = await json("POST", new URL("/api/v1/auth/sync", apiBase), token, {
     terms_accepted: true,
     terms_version: "v1",
     registration_source: "SOCIAL",
@@ -140,7 +160,7 @@ async function main() {
   if (sync.status >= 400) {
     if (reusedExistingApi && sync.status === 503 && sync.body?.error?.code === "auth_keys_unavailable")
       throw new Error(
-        "The API already running on port 4000 is not configured for the local mock issuer (http://127.0.0.1:4011/). Stop that API, then run `corepack pnpm client:demo` again without starting `pnpm start` or `pnpm start:dev` separately. The demo will start the API with its required mock configuration.",
+        `The API already running at ${apiOrigin} is not configured for the local mock issuer (${issuerBaseUrl}). Stop that API, then run \`corepack pnpm client:demo\` again without starting \`pnpm start\` or \`pnpm start:dev\` separately. The demo will start the API with its required mock configuration.`,
       );
     throw new Error("Could not sync the local mock admin; see API response above.");
   }
@@ -165,18 +185,18 @@ async function main() {
     await run("corepack", pnpm("bootstrap:super-admin"));
   }
 
-  const me = await json("GET", `${apiUrl}/api/v1/auth/me`, token);
+  const me = await json("GET", new URL("/api/v1/auth/me", apiBase), token);
   if (!me.body?.data?.roles?.includes("SUPER_ADMIN")) throw new Error("Local mock identity is not SUPER_ADMIN after bootstrap.");
   const userId = me.body?.data?.user?.id;
   console.log("Client demo is running.");
-  console.log("Swagger: http://localhost:4000/api/docs");
-  console.log("Health:  http://localhost:4000/health/ready");
+  console.log(`Swagger: ${apiOrigin}/api/docs`);
+  console.log(`Health:  ${apiOrigin}/health/ready`);
   console.log(`Current user: ${userId}`);
   console.log("Postman: postman/Examinity-Module-1-Frozen-API.postman_collection.json");
   console.log(
     "Postman run order: issue admin token → issue user token → sync admin → sync user → run admin APIs → run regular-user denial checks.",
   );
-  console.log("Keep this window open. Mock issuer :4011 and API :4000 stay running.");
+  console.log(`Keep this window open. Mock issuer ${issuerUrl.origin} and API ${apiOrigin} stay running.`);
 
   await new Promise(() => {});
 }

@@ -7,11 +7,18 @@ if (process.env.NODE_ENV === "production") {
   throw new Error("The local mock token issuer is disabled in production.");
 }
 
-const port = Number(process.env.DEV_MOCK_AUTH_PORT ?? 4011);
-if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error("DEV_MOCK_AUTH_PORT must be a valid TCP port.");
-const issuer = `http://127.0.0.1:${port}/`;
+const issuerUrlValue = process.env.DEV_MOCK_AUTH_BASE_URL;
+if (!issuerUrlValue) throw new Error("DEV_MOCK_AUTH_BASE_URL must be configured for the local mock issuer.");
+const issuerUrl = new URL(issuerUrlValue);
+const port = Number(issuerUrl.port);
+if (issuerUrl.protocol !== "http:" || !Number.isInteger(port) || port < 1 || port > 65_535)
+  throw new Error("DEV_MOCK_AUTH_BASE_URL must be an HTTP URL with an explicit valid TCP port.");
+const issuerHost = issuerUrl.hostname;
+const issuer = `${issuerUrl.origin}/`;
 const audience = process.env.API_AUDIENCE ?? "";
-const namespace = process.env.AUTH0_CLAIM_NAMESPACE ?? "https://examinity.in/";
+const namespace = process.env.AUTH0_CLAIM_NAMESPACE ?? "";
+if (!audience) throw new Error("API_AUDIENCE must be configured for the local mock issuer.");
+if (!namespace) throw new Error("AUTH0_CLAIM_NAMESPACE must be configured for the local mock issuer.");
 type MockAccount = {
   profile: string;
   sub: string;
@@ -236,8 +243,8 @@ async function main() {
     return json(response, 404, { error: "not_found" });
   });
 
-  server.listen(port, "127.0.0.1", () => {
-    console.info(`Local mock issuer listening at http://127.0.0.1:${port}/ (loopback only)`);
+  server.listen(port, issuerHost, () => {
+    console.info(`Local mock issuer listening at ${issuer} (${issuerHost})`);
     console.info("Local demo profiles: admin, user, admin-no-mfa, admin-wrong-client, email OTP, and phone OTP (mock-only)");
     console.info("It issues 15-minute API access tokens. OTP codes are local fixtures; it does not simulate Auth0 or deliver messages.");
   });
