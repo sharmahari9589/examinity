@@ -169,6 +169,13 @@ const permissionNames: Record<string, string> = {
   "assessment.version.create": "Create assessment versions",
   "assessment.configure": "Configure assessment settings and sections",
   "assessment.question.select": "Select published questions for assessments",
+  "assessment.validate": "Validate assessment publication readiness",
+  "assessment.preview": "Preview the learner assessment experience",
+  "assessment.submit-review": "Submit assessment versions for review",
+  "assessment.approve": "Approve assessment versions",
+  "assessment.review": "Review assessment versions and request changes",
+  "assessment.publish": "Publish approved assessment versions",
+  "assessment.archive": "Archive assessments",
 };
 
 // Derive module/resource/action from the permission code (admin.resource.action).
@@ -371,7 +378,12 @@ async function main() {
   // AUTHENTICATED_USER receives no administrative permissions.
   const grants: Record<string, readonly string[]> = {
     ADMIN: baselineAdminPermissionCodes,
-    SUPER_ADMIN: [...allAdminPermissionCodes, ...examManagementPermissionCodes, ...questionBankFirstSlicePermissionCodes, ...assessmentEnginePermissionCodes],
+    SUPER_ADMIN: [
+      ...allAdminPermissionCodes,
+      ...examManagementPermissionCodes,
+      ...questionBankFirstSlicePermissionCodes,
+      ...assessmentEnginePermissionCodes,
+    ],
   };
 
   console.info("Seeding role-permission grants…");

@@ -1,7 +1,34 @@
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, Min, ValidateNested } from "class-validator";
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+  ValidateNested,
+} from "class-validator";
 
-export const assessmentTypes = ["PRACTICE", "TOPIC_TEST", "CHAPTER_TEST", "SUBJECT_TEST", "SECTIONAL_TEST", "MOCK", "TEST_SERIES", "PYQ_TEST", "QUIZ", "SCHOLARSHIP_TEST", "SIMULATION"] as const;
+export const assessmentTypes = [
+  "PRACTICE",
+  "TOPIC_TEST",
+  "CHAPTER_TEST",
+  "SUBJECT_TEST",
+  "SECTIONAL_TEST",
+  "MOCK",
+  "TEST_SERIES",
+  "PYQ_TEST",
+  "QUIZ",
+  "SCHOLARSHIP_TEST",
+  "SIMULATION",
+] as const;
 
 export class CreateAssessmentDto {
   @IsString() code!: string;
@@ -30,7 +57,10 @@ export class ListAssessmentsDto {
   @IsOptional() @IsUUID() examId?: string;
   @IsOptional() @IsUUID() examCycleId?: string;
 }
-export class CreateVersionDto { @IsOptional() @IsUUID() sourceVersionId?: string; @IsOptional() @IsString() changeSummary?: string; }
+export class CreateVersionDto {
+  @IsOptional() @IsUUID() sourceVersionId?: string;
+  @IsOptional() @IsString() changeSummary?: string;
+}
 export class SettingsDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) durationSeconds?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) maxAttempts?: number;
@@ -45,7 +75,8 @@ export class SettingsDto {
   @IsOptional() @IsDateString() availableUntil?: string;
 }
 export class CreateSectionDto {
-  @IsString() code!: string; @IsString() title!: string;
+  @IsString() code!: string;
+  @IsString() title!: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) displayOrder?: number;
   @IsOptional() @IsIn(["FIXED", "RANDOM"]) questionSelectionMode?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) questionCount?: number;
@@ -55,21 +86,39 @@ export class CreateSectionDto {
   @IsOptional() @IsString() scoringMethod?: string;
 }
 export class UpdateSectionDto {
-  @IsOptional() @IsString() title?: string; @IsOptional() @Type(() => Number) @IsInt() @Min(1) displayOrder?: number;
+  @IsOptional() @IsString() title?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) displayOrder?: number;
   @IsOptional() @IsIn(["FIXED", "RANDOM"]) questionSelectionMode?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) questionCount?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) durationSeconds?: number;
-  @IsOptional() @Type(() => Number) marksPerQuestion?: number; @IsOptional() @Type(() => Number) negativeMarksPerQuestion?: number;
+  @IsOptional() @Type(() => Number) marksPerQuestion?: number;
+  @IsOptional() @Type(() => Number) negativeMarksPerQuestion?: number;
   @IsOptional() @IsString() scoringMethod?: string;
 }
-export class ReorderSectionsDto { @IsArray() @IsUUID("4", { each: true }) sectionIds!: string[]; }
-export class AddQuestionsDto {
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => QuestionReferenceDto) questions!: QuestionReferenceDto[];
+export class ReorderSectionsDto {
+  @IsArray() @IsUUID("4", { each: true }) sectionIds!: string[];
 }
-export class QuestionReferenceDto { @IsUUID() questionId!: string; @IsUUID() questionVersionId!: string; @IsString() languageCode!: string; }
-export class UpdateAssessmentQuestionDto { @IsOptional() @Type(() => Number) marks?: number; @IsOptional() @Type(() => Number) negativeMarks?: number; @IsOptional() @Type(() => Number) @IsInt() @Min(1) displayOrder?: number; }
+export class AddQuestionsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => QuestionReferenceDto)
+  questions!: QuestionReferenceDto[];
+}
+export class QuestionReferenceDto {
+  @IsUUID() questionId!: string;
+  @IsUUID() questionVersionId!: string;
+  @IsString() languageCode!: string;
+}
+export class UpdateAssessmentQuestionDto {
+  @IsOptional() @Type(() => Number) marks?: number;
+  @IsOptional() @Type(() => Number) negativeMarks?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) displayOrder?: number;
+}
 export class RandomSelectionDto {
-  @IsIn(["RANDOM"]) mode!: "RANDOM"; @Type(() => Number) @IsInt() @Min(1) questionCount!: number;
+  @IsIn(["RANDOM"]) mode!: "RANDOM";
+  @Type(() => Number) @IsInt() @Min(1) questionCount!: number;
   @IsOptional() @IsObject() filters?: Record<string, unknown>;
 }
 export class QuestionCandidatesDto {
@@ -86,4 +135,19 @@ export class QuestionCandidatesDto {
   @IsOptional() @IsString() tag?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize = 25;
+}
+
+export class SubmitAssessmentReviewDto {
+  @IsOptional() @IsString() comments?: string;
+}
+export class AssessmentWorkflowActionDto {
+  @IsIn(["APPROVE", "REQUEST_CHANGES", "REJECT"]) action!: "APPROVE" | "REQUEST_CHANGES" | "REJECT";
+  @IsOptional() @IsString() comments?: string;
+}
+export class PublishAssessmentDto {
+  @IsUUID() versionId!: string;
+  @IsOptional() @IsDateString() scheduledAt?: string;
+}
+export class ArchiveAssessmentDto {
+  @IsOptional() @IsString() reason?: string;
 }

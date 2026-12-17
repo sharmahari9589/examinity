@@ -71,8 +71,13 @@ function start(command, args) {
   return child;
 }
 
-async function waitFor(url, label, { postBody } = {}) {
-  for (let i = 0; i < 60; i += 1) {
+async function waitFor(url, label, { postBody, child, timeoutMs = 60_000 } = {}) {
+  const attempts = Math.ceil(timeoutMs / 1000);
+  let lastFailure = "no response received";
+  for (let i = 0; i < attempts; i += 1) {
+    if (child && (child.exitCode !== null || child.signalCode !== null)) {
+      throw new Error(`${label} process exited before becoming ready (exit code ${child.exitCode}, signal ${child.signalCode ?? "none"}).`);
+    }
     try {
       const response = await fetch(
         url,
@@ -88,12 +93,14 @@ async function waitFor(url, label, { postBody } = {}) {
         console.log(`${label} is ready`);
         return await response.json().catch(() => ({}));
       }
-    } catch {
-      /* retry */
+      const responseText = await response.text().catch(() => "");
+      lastFailure = `HTTP ${response.status}${responseText ? `: ${responseText.slice(0, 300)}` : ""}`;
+    } catch (error) {
+      lastFailure = error instanceof Error ? `${error.message}${error.cause?.code ? ` (${error.cause.code})` : ""}` : String(error);
     }
     await delay(1000);
   }
-  throw new Error(`${label} did not become ready`);
+  throw new Error(`${label} did not become ready at ${url} after ${timeoutMs / 1000}s. Last check: ${lastFailure}`);
 }
 
 async function json(method, url, token, body, headers = {}) {
@@ -146,8 +153,10 @@ async function main() {
     await waitFor(`${apiUrl}/health/ready`, "Existing API");
     reusedExistingApi = true;
   } catch {
-    start("corepack", pnpm("start"));
-    await waitFor(`${apiUrl}/health/live`, "API liveness");
+    // The API has already been built above. Invoke the compiled entry directly
+    // so `pnpm start` does not trigger the package's `prestart` build a second time.
+    const apiProcess = start(process.execPath, ["dist/src/main.js"]);
+    await waitFor(`${apiUrl}/health/live`, "API liveness", { child: apiProcess });
     await waitFor(`${apiUrl}/health/ready`, "API readiness");
   }
 

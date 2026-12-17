@@ -2,21 +2,26 @@ import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service";
 
 /**
- * M3 currently exposes workflows only for CMS revision IDs. This boundary keeps
- * Question Bank independent of that implementation until M3 exposes the
- * required generic external-resource workflow contract.
+ * Shared boundary for external resource workflows stored by M3. Callers supply
+ * their resource and workflow types; this adapter keeps ownership of the M3
+ * workflow table and lets feature modules mirror only their local lifecycle.
  */
 @Injectable()
 export class M3WorkflowAdapter {
   constructor(private readonly prisma: PrismaService) {}
 
   async startWorkflow(resourceId: string, submittedBy: string) {
+    return this.startResourceWorkflow("QUESTION_VERSION", resourceId, "QUESTION_REVIEW", submittedBy);
+  }
+
+  /** Starts or reopens a workflow for a resource owned by another module. */
+  async startResourceWorkflow(resourceType: string, resourceId: string, workflowType: string, submittedBy: string) {
     return this.prisma.cmsExternalWorkflow.upsert({
-      where: { resourceType_resourceId: { resourceType: "QUESTION_VERSION", resourceId } },
+      where: { resourceType_resourceId: { resourceType, resourceId } },
       create: {
-        resourceType: "QUESTION_VERSION",
+        resourceType,
         resourceId,
-        workflowType: "QUESTION_REVIEW",
+        workflowType,
         state: "SUBMITTED",
         submittedByUserId: submittedBy,
       },

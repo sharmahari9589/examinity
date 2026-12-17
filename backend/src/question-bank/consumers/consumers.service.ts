@@ -36,8 +36,8 @@ export class QuestionConsumersService {
       ),
     };
   }
-  /** Provides eligible published question versions to downstream assessment composition. */
-  async searchPublishedCandidates(query: {
+  /** Searches only published M4 versions and removes answer keys from candidate results. */
+  async searchCandidates(query: {
     query?: string;
     question_type?: string;
     difficulty?: string;
@@ -117,8 +117,6 @@ export class QuestionConsumersService {
           languages: version.languages.map((language) => {
             const safe: Record<string, unknown> = { ...language };
             delete safe.answer;
-            delete safe.explanation;
-            delete safe.solution;
             return safe;
           }),
           classifications: version.classifications,

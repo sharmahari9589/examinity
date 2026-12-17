@@ -1691,6 +1691,7 @@ model Assessment {
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt             DateTime? @map("deleted_at") @db.Timestamptz(6)
   versions              AssessmentVersion[]
+  publications          AssessmentPublication[]
   @@index([status, createdAt(sort: Desc)], map: "assessments_status_created_idx")
   @@index([examId, examCycleId], map: "assessments_exam_cycle_idx")
   @@map("assessments")
@@ -1715,14 +1716,36 @@ model AssessmentVersion {
   resultReleaseAt        DateTime? @map("result_release_at") @db.Timestamptz(6)
   availableFrom          DateTime? @map("available_from") @db.Timestamptz(6)
   availableUntil         DateTime? @map("available_until") @db.Timestamptz(6)
+  workflowReferenceId    String?  @map("workflow_reference_id") @db.Uuid
+  submittedAt            DateTime? @map("submitted_at") @db.Timestamptz(6)
+  approvedAt             DateTime? @map("approved_at") @db.Timestamptz(6)
+  publishedAt            DateTime? @map("published_at") @db.Timestamptz(6)
   createdBy              String   @map("created_by") @db.Uuid
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   assessment             Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
   sections               AssessmentSection[]
+  publications           AssessmentPublication[]
   @@unique([assessmentId, versionNumber], map: "assessment_versions_assessment_number_key")
   @@index([assessmentId, status], map: "assessment_versions_assessment_status_idx")
   @@map("assessment_versions")
+  @@schema("assessment")
+}
+
+/// Publication audit trail and durable source for scheduled promotion.
+model AssessmentPublication {
+  id             String   @id @default(uuid()) @db.Uuid
+  assessmentId   String   @map("assessment_id") @db.Uuid
+  versionId      String   @unique(map: "assessment_publications_version_key") @map("version_id") @db.Uuid
+  status         String   @default("SCHEDULED") @db.VarChar(20)
+  scheduledAt    DateTime? @map("scheduled_at") @db.Timestamptz(6)
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
+  publishedBy    String   @map("published_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  assessment     Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  version        AssessmentVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  @@index([status, scheduledAt], map: "assessment_publications_status_scheduled_idx")
+  @@map("assessment_publication_records")
   @@schema("assessment")
 }
 

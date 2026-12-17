@@ -1,4 +1,4 @@
-import { ConflictException, UnprocessableEntityException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, UnprocessableEntityException } from "@nestjs/common";
 import { describe, expect, jest, test } from "@jest/globals";
 import { AssessmentService } from "./assessment.service";
 
@@ -7,11 +7,14 @@ function makeService() {
     assessment: { findFirst: jest.fn(), update: jest.fn(), findUniqueOrThrow: jest.fn() },
     assessmentVersion: { findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn() },
     assessmentSection: { findMany: jest.fn(), count: jest.fn(), update: jest.fn() },
-    $transaction: jest.fn(async (callback: (tx: unknown) => unknown) => typeof callback === "function" ? callback(prisma) : Promise.all(callback as Promise<unknown>[])),
+    $transaction: jest.fn(async (callback: (tx: unknown) => unknown) =>
+      typeof callback === "function" ? callback(prisma) : Promise.all(callback as Promise<unknown>[]),
+    ),
   };
   const audit = { record: jest.fn() };
-  const consumers = { version: jest.fn() };
-  return { service: new AssessmentService(prisma as never, audit as never, consumers as never), prisma };
+  const consumers = { version: jest.fn(), searchCandidates: jest.fn() };
+  const workflow = { startResourceWorkflow: jest.fn(), decision: jest.fn() };
+  return { service: new AssessmentService(prisma as never, audit as never, consumers as never, workflow as never), prisma };
 }
 
 describe("AssessmentService Day 1/2 rules", () => {
@@ -30,20 +33,74 @@ describe("AssessmentService Day 1/2 rules", () => {
   test("does not allow changes to a published version", async () => {
     const { service, prisma } = makeService();
     prisma.assessmentVersion.findFirst.mockResolvedValue({ id: "version-id", status: "PUBLISHED" } as never);
-    await expect(service.updateSettings("assessment-id", "version-id", {}, { id: "actor" } as never, "request")).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.updateSettings("assessment-id", "version-id", {}, { id: "actor" } as never, "request")).rejects.toBeInstanceOf(
+      ConflictException,
+    );
   });
 
   test("requires section reorder payload to contain each section exactly once", async () => {
     const { service, prisma } = makeService();
     prisma.assessmentVersion.findFirst.mockResolvedValue({ id: "version-id", status: "DRAFT" } as never);
     prisma.assessmentSection.findMany.mockResolvedValue([{ id: "section-a" }, { id: "section-b" }] as never);
-    await expect(service.reorderSections("assessment-id", "version-id", ["section-a", "section-a"])).rejects.toBeInstanceOf(UnprocessableEntityException);
+    await expect(service.reorderSections("assessment-id", "version-id", ["section-a", "section-a"])).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
   });
 
   test("rejects an availability window that ends before it starts", async () => {
     const { service, prisma } = makeService();
-    prisma.assessmentVersion.findFirst.mockResolvedValue({ id: "version-id", status: "DRAFT", availableFrom: null, availableUntil: null } as never);
-    await expect(service.updateSettings("assessment-id", "version-id", { availableFrom: "2026-12-20T00:00:00Z", availableUntil: "2026-12-19T00:00:00Z" }, { id: "actor" } as never, "request")).rejects.toBeInstanceOf(UnprocessableEntityException);
+    prisma.assessmentVersion.findFirst.mockResolvedValue({
+      id: "version-id",
+      status: "DRAFT",
+      availableFrom: null,
+      availableUntil: null,
+    } as never);
+    await expect(
+      service.updateSettings(
+        "assessment-id",
+        "version-id",
+        { availableFrom: "2026-12-20T00:00:00Z", availableUntil: "2026-12-19T00:00:00Z" },
+        { id: "actor" } as never,
+        "request",
+      ),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+
+  test("does not expose answer snapshots in learner preview", async () => {
+    const { service, prisma } = makeService();
+    prisma.assessmentVersion.findFirst.mockResolvedValue({
+      id: "version-id",
+      versionNumber: 1,
+      durationSeconds: 600,
+      allowPause: false,
+      allowNavigation: true,
+      allowBackNavigation: true,
+      assessment: { id: "assessment-id", code: "A1", title: "Sample", assessmentType: "MOCK" },
+      sections: [
+        {
+          id: "section-id",
+          code: "S1",
+          title: "Section",
+          displayOrder: 1,
+          questions: [{ id: "mapping-id", contentSnapshot: { stem: "Q" }, answerSnapshot: { correct: "A" } }],
+        },
+      ],
+    } as never);
+    const result = await service.previewVersion("assessment-id", "version-id");
+    expect(result.data.sections[0].questions[0]).not.toHaveProperty("answerSnapshot");
+    expect(result.data.createsAttempt).toBe(false);
+  });
+
+  test("requires the approval permission for an approve action", async () => {
+    const { service } = makeService();
+    await expect(
+      service.workflowAction(
+        "assessment-id",
+        "version-id",
+        { action: "APPROVE" },
+        { id: "actor", permissions: ["assessment.review"] } as never,
+        "request",
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
-
