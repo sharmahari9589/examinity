@@ -79,6 +79,7 @@ export class CreateSectionDto {
   @IsString() title!: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) displayOrder?: number;
   @IsOptional() @IsIn(["FIXED", "RANDOM"]) questionSelectionMode?: string;
+  @IsOptional() @IsObject() selectionFilters?: Record<string, unknown>;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) questionCount?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) durationSeconds?: number;
   @IsOptional() @Type(() => Number) marksPerQuestion?: number;
@@ -89,6 +90,7 @@ export class UpdateSectionDto {
   @IsOptional() @IsString() title?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) displayOrder?: number;
   @IsOptional() @IsIn(["FIXED", "RANDOM"]) questionSelectionMode?: string;
+  @IsOptional() @IsObject() selectionFilters?: Record<string, unknown>;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) questionCount?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) durationSeconds?: number;
   @IsOptional() @Type(() => Number) marksPerQuestion?: number;

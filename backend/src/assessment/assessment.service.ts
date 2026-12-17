@@ -310,6 +310,11 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
   /** Creates one section in a draft assessment version. */
   async createSection(id: string, versionId: string, dto: CreateSectionDto) {
     await this.requireDraftVersion(id, versionId);
+    if (dto.marksPerQuestion !== undefined && dto.marksPerQuestion < 0) throw new UnprocessableEntityException("marksPerQuestion must be non-negative");
+    if (dto.negativeMarksPerQuestion !== undefined && dto.negativeMarksPerQuestion < 0)
+      throw new UnprocessableEntityException("negativeMarksPerQuestion must be non-negative");
+    if ((dto.questionSelectionMode ?? "FIXED") === "RANDOM" && (!dto.questionCount || !dto.selectionFilters))
+      throw new UnprocessableEntityException("RANDOM sections require questionCount and selectionFilters");
     const displayOrder = dto.displayOrder ?? (await this.prisma.assessmentSection.count({ where: { versionId } })) + 1;
     const data = await this.prisma.assessmentSection.create({
       data: {
@@ -319,6 +324,7 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
         displayOrder,
         questionSelectionMode: dto.questionSelectionMode ?? "FIXED",
         questionCount: dto.questionCount,
+        selectionFilters: dto.selectionFilters as Prisma.InputJsonValue | undefined,
         durationSeconds: dto.durationSeconds,
         marksPerQuestion: dto.marksPerQuestion,
         negativeMarksPerQuestion: dto.negativeMarksPerQuestion,
@@ -329,14 +335,37 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
   }
   /** Lists sections in presentation order. */
   async sections(id: string, versionId: string) {
-    await this.getVersion(id, versionId);
+    await this.getVersionForLifecycle(id, versionId);
     return { data: await this.prisma.assessmentSection.findMany({ where: { versionId }, orderBy: { displayOrder: "asc" } }) };
   }
   /** Updates one draft section. */
   async updateSection(id: string, versionId: string, sectionId: string, dto: UpdateSectionDto) {
     await this.requireDraftVersion(id, versionId);
-    await this.requireSection(versionId, sectionId);
-    return { data: await this.prisma.assessmentSection.update({ where: { id: sectionId }, data: dto }) };
+    const existing = await this.requireSection(versionId, sectionId);
+    const mode = dto.questionSelectionMode ?? existing.questionSelectionMode;
+    const count = dto.questionCount ?? existing.questionCount;
+    const mappedCount = await this.prisma.assessmentQuestion.count({ where: { sectionId } });
+    if (mode === "RANDOM" && mappedCount) throw new ConflictException("Remove fixed question mappings before switching the section to RANDOM selection");
+    if (mode === "FIXED" && count !== null && count !== undefined && mappedCount > count)
+      throw new UnprocessableEntityException("questionCount cannot be less than the existing fixed mappings");
+    if (dto.marksPerQuestion !== undefined && dto.marksPerQuestion < 0) throw new UnprocessableEntityException("marksPerQuestion must be non-negative");
+    if (dto.negativeMarksPerQuestion !== undefined && dto.negativeMarksPerQuestion < 0)
+      throw new UnprocessableEntityException("negativeMarksPerQuestion must be non-negative");
+    if (mode === "RANDOM" && (dto.questionSelectionMode === "RANDOM" || dto.questionCount !== undefined)) {
+      const filters = dto.selectionFilters ?? existing.selectionFilters;
+      if (!filters) throw new UnprocessableEntityException("RANDOM sections require selectionFilters");
+      const pool = await this.questions.searchCandidates({ ...(filters as object), page: 1, pageSize: 1 });
+      if (!count || pool.pagination.total < count) throw new UnprocessableEntityException("The eligible published question pool is smaller than questionCount");
+    }
+    return {
+      data: await this.prisma.assessmentSection.update({
+        where: { id: sectionId },
+        data: {
+          ...dto,
+          selectionFilters: dto.selectionFilters ? (dto.selectionFilters as Prisma.InputJsonValue) : undefined,
+        },
+      }),
+    };
   }
   /** Deletes a section from a draft version. */
   async removeSection(id: string, versionId: string, sectionId: string) {
@@ -371,6 +400,13 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
     await this.requireDraftVersion(id, versionId);
     const section = await this.requireSection(versionId, sectionId);
     const current = await this.prisma.assessmentQuestion.count({ where: { sectionId } });
+    const existing = await this.prisma.assessmentQuestion.findMany({ where: { sectionId }, select: { questionVersionId: true } });
+    const submittedVersionIds = dto.questions.map((item) => item.questionVersionId);
+    if (new Set(submittedVersionIds).size !== submittedVersionIds.length || submittedVersionIds.some((versionId) => existing.some((item) => item.questionVersionId === versionId)))
+      throw new ConflictException("A question version can only be mapped once per section");
+    if (section.questionSelectionMode !== "FIXED") throw new ConflictException("Fixed question mappings cannot be added to a RANDOM section");
+    if (section.questionCount !== null && current + dto.questions.length > section.questionCount)
+      throw new UnprocessableEntityException("Question mappings exceed the configured section question count");
     const data = [];
     for (const [index, ref] of dto.questions.entries()) {
       const result = await this.questions.version(ref.questionId, ref.questionVersionId);
@@ -378,7 +414,8 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
       const languages = q.languages as Array<Record<string, unknown>>;
       const language = languages?.find((l) => l.languageCode === ref.languageCode || l.language_code === ref.languageCode);
       if (!language) throw new UnprocessableEntityException(`Question ${ref.questionId} has no ${ref.languageCode} translation`);
-      const answers = language.answer ?? language.answerJson ?? {};
+      const answers = language.answer ?? language.answerJson;
+      if (!answers || typeof answers !== "object") throw new UnprocessableEntityException(`Published question ${ref.questionId} has no usable answer snapshot`);
       const content = { ...language };
       delete content.answer;
       delete content.answerJson;
@@ -389,8 +426,8 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
           questionVersionId: ref.questionVersionId,
           languageCode: ref.languageCode,
           displayOrder: current + index + 1,
-          marks: section.marksPerQuestion,
-          negativeMarks: section.negativeMarksPerQuestion,
+          marks: section.marksPerQuestion ?? (q.defaultMarks as Prisma.Decimal | undefined),
+          negativeMarks: section.negativeMarksPerQuestion ?? (q.defaultNegativeMarks as Prisma.Decimal | undefined),
           contentSnapshot: content as Prisma.InputJsonValue,
           answerSnapshot: answers as Prisma.InputJsonValue,
         },
@@ -444,6 +481,11 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
   async setRandomSelection(id: string, versionId: string, sectionId: string, dto: RandomSelectionDto) {
     await this.requireDraftVersion(id, versionId);
     await this.requireSection(versionId, sectionId);
+    const fixedMappings = await this.prisma.assessmentQuestion.count({ where: { sectionId } });
+    if (fixedMappings) throw new ConflictException("Remove fixed question mappings before switching the section to RANDOM selection");
+    const candidates = await this.questions.searchCandidates({ ...(dto.filters as object), page: 1, pageSize: 1 });
+    if (candidates.pagination.total < dto.questionCount)
+      throw new UnprocessableEntityException("The eligible published question pool is smaller than questionCount");
     return {
       data: await this.prisma.assessmentSection.update({
         where: { id: sectionId },
@@ -461,13 +503,13 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
     await this.requireDraftVersion(id, versionId);
     await this.requireSection(versionId, sectionId);
     const pool = await this.questions.searchCandidates({ ...filters, page: 1, pageSize: 100 });
+    if (pool.pagination.total < count) throw new UnprocessableEntityException("Requested preview count exceeds the eligible published question pool");
     const candidates = [...pool.data];
     for (let i = candidates.length - 1; i > 0; i--) {
       const j = randomInt(i + 1);
       [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
     }
-    if (count > candidates.length)
-      throw new UnprocessableEntityException("Requested preview count exceeds the eligible published question pool");
+    if (candidates.length < count) throw new UnprocessableEntityException("The candidate page is too small for this preview; narrow the filters or page size");
     return { data: candidates.slice(0, count), preview: true, persisted: false, poolSize: pool.pagination.total };
   }
   /** Validates that a draft is complete enough to submit or publish, grouping findings by section. */

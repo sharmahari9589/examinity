@@ -6,7 +6,8 @@ function makeService() {
   const prisma = {
     assessment: { findFirst: jest.fn(), update: jest.fn(), findUniqueOrThrow: jest.fn() },
     assessmentVersion: { findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn() },
-    assessmentSection: { findMany: jest.fn(), count: jest.fn(), update: jest.fn() },
+    assessmentSection: { findMany: jest.fn(), findFirst: jest.fn(), count: jest.fn(), update: jest.fn() },
+    assessmentQuestion: { count: jest.fn(), findMany: jest.fn(), create: jest.fn() },
     $transaction: jest.fn(async (callback: (tx: unknown) => unknown) =>
       typeof callback === "function" ? callback(prisma) : Promise.all(callback as Promise<unknown>[]),
     ),
@@ -41,6 +42,7 @@ describe("AssessmentService Day 1/2 rules", () => {
   test("requires section reorder payload to contain each section exactly once", async () => {
     const { service, prisma } = makeService();
     prisma.assessmentVersion.findFirst.mockResolvedValue({ id: "version-id", status: "DRAFT" } as never);
+    prisma.assessmentSection.findFirst.mockResolvedValue({ id: "section-id", questionSelectionMode: "FIXED", questionCount: null } as never);
     prisma.assessmentSection.findMany.mockResolvedValue([{ id: "section-a" }, { id: "section-b" }] as never);
     await expect(service.reorderSections("assessment-id", "version-id", ["section-a", "section-a"])).rejects.toBeInstanceOf(
       UnprocessableEntityException,
@@ -63,6 +65,33 @@ describe("AssessmentService Day 1/2 rules", () => {
         { id: "actor" } as never,
         "request",
       ),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+
+  test("rejects repeated question versions before creating fixed mappings", async () => {
+    const { service, prisma } = makeService();
+    prisma.assessmentVersion.findFirst.mockResolvedValue({ id: "version-id", status: "DRAFT" } as never);
+    prisma.assessmentSection.findFirst.mockResolvedValue({ id: "section-id" } as never);
+    prisma.assessmentSection.findMany.mockResolvedValue([] as never);
+    prisma.assessmentQuestion.count.mockResolvedValue(0 as never);
+    prisma.assessmentQuestion.findMany.mockResolvedValue([] as never);
+    const ref = { questionId: "question-id", questionVersionId: "question-version-id", languageCode: "en-IN" };
+    await expect(service.addQuestions("assessment-id", "version-id", "section-id", { questions: [ref, ref] })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(prisma.assessmentQuestion.create).not.toHaveBeenCalled();
+  });
+
+  test("rejects random selection when the published candidate pool is too small", async () => {
+    const { service, prisma } = makeService();
+    prisma.assessmentVersion.findFirst.mockResolvedValue({ id: "version-id", status: "DRAFT" } as never);
+    prisma.assessmentSection.findFirst.mockResolvedValue({ id: "section-id" } as never);
+    prisma.assessmentSection.findMany.mockResolvedValue([] as never);
+    prisma.assessmentQuestion.count.mockResolvedValue(0 as never);
+    const consumers = (service as unknown as { questions: { searchCandidates: ReturnType<typeof jest.fn> } }).questions;
+    consumers.searchCandidates.mockResolvedValue({ data: [], pagination: { total: 1 } });
+    await expect(
+      service.setRandomSelection("assessment-id", "version-id", "section-id", { mode: "RANDOM", questionCount: 3 }),
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
   });
 
