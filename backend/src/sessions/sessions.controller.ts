@@ -15,6 +15,7 @@ import { RevokeOtherSessionsDto } from "./revoke-others.dto";
 export class SessionsController {
   constructor(private readonly sessions: SessionsService) {}
 
+  @ApiOperation({ summary: "List" })
   @Get()
   @RequirePermissions("admin.sessions.view")
   @ApiOperation({ summary: "List the signed-in administrator's Examinity API sessions" })
@@ -23,9 +24,10 @@ export class SessionsController {
     return this.sessions.list(request.principal!.id, request.apiSession?.id, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Get" })
   @Get(":sessionId")
   @RequirePermissions("admin.sessions.view")
-  @ApiOperation({ summary: "Read one session owned by the signed-in administrator" })
+  @ApiOperation({ summary: "Revoke" })
   get(@Req() request: AuthenticatedRequest, @Param("sessionId", new ParseUUIDPipe()) sessionId: string) {
     return this.sessions.get(request.principal!.id, sessionId, request.apiSession?.id);
   }
@@ -39,6 +41,7 @@ export class SessionsController {
     return this.sessions.revoke(principal.id, principal.id, sessionId, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Revoke Others" })
   @Post("revoke-others")
   @RequirePermissions("admin.sessions.revoke")
   @HttpCode(HttpStatus.OK)
@@ -59,14 +62,15 @@ export class SessionsController {
 export class MySessionsController {
   constructor(private readonly sessions: SessionsService) {}
 
+  @ApiOperation({ summary: "List" })
   @Get()
-  @ApiOperation({ summary: "List the signed-in user's Examinity API sessions" })
+  @ApiOperation({ summary: "Get" })
   list(@Req() request: AuthenticatedRequest) {
     return this.sessions.list(request.principal!.id, request.apiSession?.id, auditRequest(request));
   }
 
   @Get(":sessionId")
-  @ApiOperation({ summary: "Read one session owned by the signed-in user" })
+  @ApiOperation({ summary: "Revoke" })
   get(@Req() request: AuthenticatedRequest, @Param("sessionId", new ParseUUIDPipe()) sessionId: string) {
     return this.sessions.get(request.principal!.id, sessionId, request.apiSession?.id);
   }
@@ -79,6 +83,7 @@ export class MySessionsController {
     return this.sessions.revoke(principal.id, principal.id, sessionId, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Revoke Others" })
   @Post("revoke-others")
   @HttpCode(HttpStatus.OK)
   @ApiBody({ type: RevokeOtherSessionsDto })

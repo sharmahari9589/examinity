@@ -13,6 +13,7 @@ import { AdminReadService } from "./admin-read.service";
 export class AdminProfileController {
   constructor(private readonly reads: AdminReadService) {}
 
+  @ApiOperation({ summary: "My Profile" })
   @Get()
   @ApiOperation({ summary: "Get the signed-in administrator's application profile" })
   myProfile(@Req() request: AuthenticatedRequest) {

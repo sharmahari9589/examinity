@@ -660,6 +660,7 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
   }
   /** Applies an M3 reviewer decision and mirrors the resulting lifecycle state in M5. */
   async workflowAction(id: string, versionId: string, dto: AssessmentWorkflowActionDto, actor: InternalPrincipal, requestId: string) {
+    // The controller guard admits authenticated assessment operators; this check separates reviewer and approver authority by action.
     const requiredPermission = dto.action === "APPROVE" ? "assessment.approve" : "assessment.review";
     if (!actor.permissions.includes(requiredPermission))
       throw new ForbiddenException(`Permission ${requiredPermission} is required for this workflow action`);
@@ -694,6 +695,7 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
   }
   /** Publishes an approved version now or records it for scheduled promotion. */
   async publish(id: string, versionId: string, dto: PublishAssessmentDto, actor: InternalPrincipal, requestId: string) {
+    // Publication requires an approved, still-valid immutable version. A future schedule is stored for the idempotent poller.
     const version = await this.getVersionForLifecycle(id, versionId);
     if (version.status !== "APPROVED") throw new ConflictException("Only an approved assessment version can be published");
     const validation = await this.validateVersion(id, versionId);
@@ -740,6 +742,7 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
   }
   /** Archives an assessment and cancels scheduled publications without deleting attempt/result history. */
   async archive(id: string, actor: InternalPrincipal, requestId: string) {
+    // Archiving preserves assessment/version history and cancels pending scheduled publications.
     const assessment = await this.requireAssessment(id);
     if (assessment.status === "ARCHIVED") throw new ConflictException("Assessment is already archived");
     const data = await this.prisma.$transaction(async (tx) => {

@@ -1,5 +1,5 @@
 import { Controller, Get, Query, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiTags, ApiOperation } from "@nestjs/swagger";
 import { RequirePermissions } from "../../auth/authorization";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { Auth0Guard } from "../../auth/auth0.guard";
@@ -13,6 +13,7 @@ import { QuestionsService } from "./questions.service";
 export class SearchController {
   constructor(private readonly service: QuestionsService) {}
 
+  @ApiOperation({ summary: "Search" })
   @Get("search")
   @RequirePermissions("question.read")
   search(@Query() query: ListQuestionsDto) {

@@ -1,5 +1,5 @@
 import { Controller, Get, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiTags, ApiOperation } from "@nestjs/swagger";
 import { RequirePermissions } from "../../auth/authorization";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { Auth0Guard } from "../../auth/auth0.guard";
@@ -13,31 +13,49 @@ import { QuestionAnalyticsService } from "./analytics.service";
 export class QuestionAnalyticsController {
   constructor(private readonly service: QuestionAnalyticsService) {}
 
-  @Get("dashboard") dashboard() {
+  @ApiOperation({ summary: "Dashboard" })
+  @Get("dashboard")
+  dashboard() {
     return this.service.dashboard();
   }
-  @Get("overview") overview() {
+  @ApiOperation({ summary: "Overview" })
+  @Get("overview")
+  overview() {
     return this.service.overview();
   }
-  @Get("by-exam") byExam() {
+  @ApiOperation({ summary: "By Exam" })
+  @Get("by-exam")
+  byExam() {
     return this.service.byExam();
   }
-  @Get("by-subject") bySubject() {
+  @ApiOperation({ summary: "By Subject" })
+  @Get("by-subject")
+  bySubject() {
     return this.service.bySubject();
   }
-  @Get("by-topic") byTopic() {
+  @ApiOperation({ summary: "By Topic" })
+  @Get("by-topic")
+  byTopic() {
     return this.service.byTopic();
   }
-  @Get("by-type") byType() {
+  @ApiOperation({ summary: "By Type" })
+  @Get("by-type")
+  byType() {
     return this.service.byType();
   }
-  @Get("by-difficulty") byDifficulty() {
+  @ApiOperation({ summary: "By Difficulty" })
+  @Get("by-difficulty")
+  byDifficulty() {
     return this.service.byDifficulty();
   }
-  @Get("by-language") byLanguage() {
+  @ApiOperation({ summary: "By Language" })
+  @Get("by-language")
+  byLanguage() {
     return this.service.byLanguage();
   }
-  @Get("lifecycle") lifecycle() {
+  @ApiOperation({ summary: "Lifecycle" })
+  @Get("lifecycle")
+  lifecycle() {
     return this.service.lifecycle();
   }
 }

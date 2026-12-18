@@ -19,6 +19,7 @@ export class PlatformController {
 
   // ─── Platform Settings ─────────────────────────────────────────────────────
 
+  @ApiOperation({ summary: "N" })
   @Get(["configurations", "admin/settings"])
   @RequirePermissions("admin.settings.view")
   @ApiQuery({ name: "page", required: false })
@@ -35,6 +36,7 @@ export class PlatformController {
     return this.platform.listConfigurations(query);
   }
 
+  @ApiOperation({ summary: "Get Configuration" })
   @Get(["configurations/:key", "admin/settings/:key"])
   @RequirePermissions("admin.settings.view")
   @ApiOperation({
@@ -46,6 +48,7 @@ export class PlatformController {
     return this.platform.getConfiguration(key);
   }
 
+  @ApiOperation({ summary: "N" })
   @Patch("admin/settings/:key")
   @RequirePermissions("admin.settings.update")
   @ApiOperation({
@@ -78,6 +81,7 @@ export class PlatformController {
     return this.platform.putConfiguration(request.principal!, key, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Update Admin Setting Status" })
   @Patch("admin/settings/:key/status")
   @RequirePermissions("admin.settings.update")
   @ApiOperation({ summary: "Activate or deactivate a setting definition with optimistic locking (D4)" })
@@ -86,6 +90,7 @@ export class PlatformController {
   }
 
   /** Legacy PUT — kept for backward compatibility; prefer PATCH /admin/settings/:key for new clients. */
+  @ApiOperation({ summary: "Y" })
   @Put("configurations/:key")
   @RequirePermissions("admin.settings.update")
   @ApiOperation({ summary: "Create/update an allowlisted setting with optimistic concurrency (legacy PUT)" })
@@ -106,6 +111,7 @@ export class PlatformController {
 
   // ─── Feature Flags ─────────────────────────────────────────────────────────
 
+  @ApiOperation({ summary: "N" })
   @Get(["feature-flags", "admin/feature-flags"])
   @RequirePermissions("admin.feature_flags.view")
   @ApiQuery({ name: "page", required: false })
@@ -121,6 +127,7 @@ export class PlatformController {
     return this.platform.flags(query);
   }
 
+  @ApiOperation({ summary: "Get Flag" })
   @Get(["feature-flags/:key", "admin/feature-flags/:key"])
   @RequirePermissions("admin.feature_flags.view")
   @ApiOperation({ summary: "Read one registered feature flag", description: "Requires admin.feature_flags.view." })
@@ -161,6 +168,7 @@ export class PlatformController {
     return this.platform.putFlag(request.principal!, key, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Update Feature Flag Status" })
   @Patch("admin/feature-flags/:key/status")
   @RequirePermissions("admin.feature_flags.update")
   @ApiOperation({ summary: "Activate or deactivate a feature flag with optimistic locking (D5)" })
@@ -169,6 +177,7 @@ export class PlatformController {
   }
 
   /** Legacy PUT — kept for backward compatibility; prefer PATCH /admin/feature-flags/:key for new clients. */
+  @ApiOperation({ summary: "Y" })
   @Put("feature-flags/:key")
   @RequirePermissions("admin.feature_flags.update")
   @ApiOperation({ summary: "Change a registered feature flag (legacy PUT)" })

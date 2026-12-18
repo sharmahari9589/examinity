@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { RequirePermissions } from "../../auth/authorization";
 import { Auth0Guard } from "../../auth/auth0.guard";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
@@ -13,6 +13,7 @@ import {
   UpdateSyllabusTopicDto,
 } from "./dto/syllabus.dto";
 import { SyllabusService } from "./syllabus.service";
+@ApiTags("Syllabus")
 @Controller()
 export class SyllabusController {
   constructor(private readonly service: SyllabusService) {}
@@ -50,6 +51,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Admin By Cycle" })
   @Get("admin/exam-cycles/:cycleId/syllabus")
   @RequirePermissions("exam.syllabus.manage")
   adminByCycle(@Param("cycleId") id: string) {
@@ -65,6 +67,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Create Syllabus" })
   @Post("admin/exam-cycles/:cycleId/syllabus")
   @RequirePermissions("exam.syllabus.manage")
   createSyllabus(@Param("cycleId") id: string, @Body() dto: CreateSyllabusDto) {
@@ -80,6 +83,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Create Version" })
   @Post("admin/syllabuses/:syllabusId/versions")
   @RequirePermissions("exam.syllabus.manage")
   createVersion(@Param("syllabusId") id: string, @Body() dto: CreateSyllabusVersionDto) {
@@ -95,6 +99,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Admin Version" })
   @Get("admin/syllabus-versions/:versionId")
   @RequirePermissions("exam.syllabus.manage")
   adminVersion(@Param("versionId") id: string) {
@@ -110,6 +115,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Add Stage" })
   @Post("admin/syllabus-versions/:versionId/stages")
   @RequirePermissions("exam.syllabus.manage")
   addStage(@Param("versionId") id: string, @Body() dto: CreateSyllabusStageDto) {
@@ -125,6 +131,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Add Paper" })
   @Post("admin/syllabus-stages/:stageId/papers")
   @RequirePermissions("exam.syllabus.manage")
   addPaper(@Param("stageId") id: string, @Body() dto: CreateSyllabusPaperDto) {
@@ -140,6 +147,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Add Subject" })
   @Post("admin/syllabus-papers/:paperId/subjects")
   @RequirePermissions("exam.syllabus.manage")
   addSubject(@Param("paperId") id: string, @Body() dto: CreateSyllabusSubjectDto) {
@@ -155,6 +163,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Add Topic" })
   @Post("admin/syllabus-subjects/:subjectId/topics")
   @RequirePermissions("exam.syllabus.manage")
   addTopic(@Param("subjectId") id: string, @Body() dto: CreateSyllabusTopicDto) {
@@ -170,6 +179,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Update Topic" })
   @Patch("admin/syllabus-topics/:topicId")
   @RequirePermissions("exam.syllabus.manage")
   updateTopic(@Param("topicId") id: string, @Body() dto: UpdateSyllabusTopicDto) {
@@ -185,6 +195,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Add Child" })
   @Post("admin/syllabus-topics/:topicId/children")
   @RequirePermissions("exam.syllabus.manage")
   addChild(@Param("topicId") id: string, @Body() dto: CreateSyllabusTopicDto) {
@@ -200,6 +211,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Validate" })
   @Post("admin/syllabus-versions/:versionId/validate")
   @RequirePermissions("exam.syllabus.manage")
   validate(@Param("versionId") id: string) {
@@ -215,6 +227,7 @@ export class SyllabusController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Publish" })
   @Post("admin/syllabus-versions/:versionId/publish")
   @RequirePermissions("exam.syllabus.manage")
   publish(@Param("versionId") id: string) {

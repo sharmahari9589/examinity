@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiTags, ApiOperation } from "@nestjs/swagger";
 import { RequirePermissions } from "../../auth/authorization";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { Auth0Guard, type AuthenticatedRequest } from "../../auth/auth0.guard";
@@ -13,28 +13,40 @@ import { QuestionWorkflowService } from "./workflow.service";
 export class QuestionPublicationController {
   constructor(private readonly service: QuestionWorkflowService) {}
 
+  @ApiOperation({ summary: "Queue" })
   @Get("publication-queue")
   @RequirePermissions("question.publish")
   queue() {
     return this.service.publicationQueue();
   }
 
-  @Get("published") @RequirePermissions("question.read") published() {
+  @ApiOperation({ summary: "Published" })
+  @Get("published")
+  @RequirePermissions("question.read")
+  published() {
     return this.service.lifecycleList("PUBLISHED");
   }
-  @Get("scheduled") @RequirePermissions("question.read") scheduled() {
+  @ApiOperation({ summary: "Scheduled" })
+  @Get("scheduled")
+  @RequirePermissions("question.read")
+  scheduled() {
     return this.service.lifecycleList("SCHEDULED");
   }
-  @Get("retired") @RequirePermissions("question.read") retired() {
+  @ApiOperation({ summary: "Retired" })
+  @Get("retired")
+  @RequirePermissions("question.read")
+  retired() {
     return this.service.lifecycleList("RETIRED");
   }
 
+  @ApiOperation({ summary: "Publish" })
   @Post("questions/:questionId/publish")
   @RequirePermissions("question.publish")
   publish(@Param("questionId", ParseUUIDPipe) questionId: string, @Body() dto: PublishQuestionDto, @Req() request: AuthenticatedRequest) {
     return this.service.publish(questionId, dto, request.principal!, request.id ?? "unknown");
   }
 
+  @ApiOperation({ summary: "Schedule" })
   @Post("questions/:questionId/schedule")
   @RequirePermissions("question.schedule")
   schedule(
@@ -45,6 +57,7 @@ export class QuestionPublicationController {
     return this.service.schedule(questionId, dto, request.principal!, request.id ?? "unknown");
   }
 
+  @ApiOperation({ summary: "Cancel Schedule" })
   @Post("questions/:questionId/cancel-schedule")
   @RequirePermissions("question.schedule")
   cancelSchedule(
@@ -55,6 +68,7 @@ export class QuestionPublicationController {
     return this.service.cancelSchedule(questionId, dto, request.principal!, request.id ?? "unknown");
   }
 
+  @ApiOperation({ summary: "Unpublish" })
   @Post("questions/:questionId/unpublish")
   @RequirePermissions("question.publish")
   unpublish(@Param("questionId", ParseUUIDPipe) questionId: string, @Body() dto: UnpublishDto, @Req() request: AuthenticatedRequest) {

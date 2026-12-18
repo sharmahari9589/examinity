@@ -17,6 +17,7 @@ import { PageQueryDto } from "../common/page-query.dto";
 export class RolesController {
   constructor(private readonly roles: RolesService) {}
 
+  @ApiOperation({ summary: "List" })
   @Get(["roles", "admin/roles"])
   @RequirePermissions("admin.roles.view")
   @ApiQuery({ name: "page", required: false })
@@ -27,6 +28,7 @@ export class RolesController {
     return this.roles.list(query);
   }
 
+  @ApiOperation({ summary: "Get" })
   @Get(["roles/:id", "admin/roles/:id"])
   @RequirePermissions("admin.roles.view")
   @ApiOperation({ summary: "Get an application role and its permissions" })
@@ -35,6 +37,7 @@ export class RolesController {
     return this.roles.get(id);
   }
 
+  @ApiOperation({ summary: "Permissions" })
   @Get(["permissions", "admin/permissions"])
   @RequirePermissions("admin.permissions.view")
   @ApiQuery({ name: "page", required: false })
@@ -45,6 +48,7 @@ export class RolesController {
     return this.roles.permissions(query);
   }
 
+  @ApiOperation({ summary: "Role Permissions" })
   @Get(["roles/:id/permissions", "admin/roles/:id/permissions"])
   @RequirePermissions("admin.roles.view")
   @ApiOperation({ summary: "List permissions assigned to a role" })
@@ -53,6 +57,7 @@ export class RolesController {
     return this.roles.rolePermissions(id);
   }
 
+  @ApiOperation({ summary: "Y" })
   @Put(["roles/:id/permissions", "admin/roles/:id/permissions"])
   @RequirePermissions("admin.roles.permissions.manage")
   @ApiOperation({ summary: "Replace permissions on a non-system role" })

@@ -1,9 +1,10 @@
 import { Body, Controller, Get, Param, Post, Put, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Auth0Guard } from "../../auth/auth0.guard";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { RequirePermissions } from "../../auth/authorization";
 import { EligibilityService } from "./eligibility.service";
+@ApiTags("Eligibility")
 @Controller()
 export class EligibilityController {
   constructor(private readonly service: EligibilityService) {}
@@ -29,6 +30,7 @@ export class EligibilityController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Admin Profile" })
   @Get("admin/exam-cycles/:cycleId/eligibility")
   @RequirePermissions("exam.eligibility.read")
   adminProfile(@Param("cycleId") id: string) {

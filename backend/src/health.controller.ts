@@ -8,6 +8,7 @@ import { PrismaService } from "./database/prisma.service";
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @ApiOperation({ summary: "Live" })
   @Get("live")
   @ApiOperation({ summary: "Process liveness" })
   /** Confirms the HTTP process can respond; it intentionally does not check dependencies. */
@@ -15,6 +16,7 @@ export class HealthController {
     return { status: "ok" };
   }
 
+  @ApiOperation({ summary: "Ready" })
   @Get("ready")
   @ApiOperation({ summary: "API and database readiness" })
   /** Returns 503 until required Auth0 settings are valid and PostgreSQL accepts a query. */

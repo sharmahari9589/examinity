@@ -1,9 +1,10 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Auth0Guard } from "../../auth/auth0.guard";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { RequirePermissions } from "../../auth/authorization";
 import { ExamPatternService } from "./exam-pattern.service";
+@ApiTags("Exam Pattern")
 @Controller()
 export class ExamPatternController {
   constructor(private readonly service: ExamPatternService) {}
@@ -28,6 +29,7 @@ export class ExamPatternController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Admin Pattern" })
   @Get("admin/exam-cycles/:cycleId/pattern")
   @RequirePermissions("exam.pattern.manage")
   adminPattern(@Param("cycleId") id: string) {
@@ -43,6 +45,7 @@ export class ExamPatternController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Version" })
   @Get("admin/pattern-versions/:versionId")
   @RequirePermissions("exam.pattern.manage")
   version(@Param("versionId") id: string) {

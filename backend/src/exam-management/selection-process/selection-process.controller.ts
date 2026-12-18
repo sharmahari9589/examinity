@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Auth0Guard } from "../../auth/auth0.guard";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { RequirePermissions } from "../../auth/authorization";
 import { CreateSelectionProcessDto, SelectionStageDto } from "./dto/selection-process.dto";
 import { SelectionProcessService } from "./selection-process.service";
+@ApiTags("Selection Process")
 @Controller()
 export class SelectionProcessController {
   constructor(private readonly service: SelectionProcessService) {}
@@ -30,6 +31,7 @@ export class SelectionProcessController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "List" })
   @Get("admin/exam-cycles/:cycleId/selection-process")
   @RequirePermissions("exam.pattern.manage")
   list(@Param("cycleId") id: string) {

@@ -13,9 +13,10 @@ import { AdminReadService } from "./admin-read.service";
 export class AdminActivityController {
   constructor(private readonly reads: AdminReadService) {}
 
+  @ApiOperation({ summary: "User Activity" })
   @Get("users/:userId/activity")
   @RequirePermissions("admin.users.activity.view")
-  @ApiOperation({ summary: "List audit activity performed by or targeting a user" })
+  @ApiOperation({ summary: "Role Activity" })
   userActivity(@Param("userId", new ParseUUIDPipe()) userId: string, @Query() query: PageQueryDto) {
     return this.reads.userActivity(userId, query);
   }

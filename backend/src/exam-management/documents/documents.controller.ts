@@ -1,9 +1,10 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { RequirePermissions } from "../../auth/authorization";
 import { Auth0Guard } from "../../auth/auth0.guard";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { DocumentsService } from "./documents.service";
+@ApiTags("Documents")
 @Controller()
 export class DocumentsController {
   constructor(private readonly service: DocumentsService) {}
@@ -50,6 +51,7 @@ export class DocumentsController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Documents" })
   @Get("admin/exams/:examId/documents")
   @RequirePermissions("exam.documents.manage")
   documents(@Param("examId") id: string) {

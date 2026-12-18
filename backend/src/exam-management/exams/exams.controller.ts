@@ -133,6 +133,7 @@ export class ExamsController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Categories" })
   @Get("admin/exam-categories")
   @RequirePermissions("exam.taxonomy.read")
   categories() {

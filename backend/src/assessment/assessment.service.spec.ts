@@ -132,4 +132,20 @@ describe("AssessmentService Day 1/2 rules", () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
+
+  test("allows a reviewer to request changes without approval permission", async () => {
+    const { service, prisma } = makeService();
+    prisma.assessmentVersion.findFirst.mockResolvedValue({
+      id: "version-id", status: "IN_REVIEW", workflowReferenceId: "workflow-id", assessment: { id: "assessment-id" },
+    } as never);
+    const workflow = (service as unknown as { workflow: { decision: ReturnType<typeof jest.fn> } }).workflow;
+    workflow.decision.mockResolvedValue({ id: "workflow-id" });
+    prisma.assessmentVersion.update.mockResolvedValue({ id: "version-id", status: "CHANGES_REQUESTED" } as never);
+    prisma.assessment.update.mockResolvedValue({ id: "assessment-id", status: "CHANGES_REQUESTED" } as never);
+    const result = await service.workflowAction(
+      "assessment-id", "version-id", { action: "REQUEST_CHANGES", comments: "Please revise" },
+      { id: "reviewer", permissions: ["assessment.review"] } as never, "request",
+    );
+    expect(result.data.status).toBe("CHANGES_REQUESTED");
+  });
 });

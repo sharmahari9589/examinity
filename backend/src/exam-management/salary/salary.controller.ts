@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Auth0Guard } from "../../auth/auth0.guard";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { RequirePermissions } from "../../auth/authorization";
 import { SalaryDto } from "./dto/salary.dto";
 import { SalaryService } from "./salary.service";
+@ApiTags("Salary")
 @Controller()
 export class SalaryController {
   constructor(private readonly service: SalaryService) {}
@@ -29,6 +30,7 @@ export class SalaryController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "List" })
   @Get("admin/exam-cycles/:cycleId/salary")
   @RequirePermissions("exam.salary.manage")
   list(@Param("cycleId") id: string) {

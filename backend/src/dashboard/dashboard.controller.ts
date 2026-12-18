@@ -14,6 +14,7 @@ import { RequirePermissions } from "../auth/authorization";
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
 
+  @ApiOperation({ summary: "N" })
   @Get("dashboard")
   @ApiOperation({
     summary: "Get the authenticated user's Module 1 dashboard summary",
@@ -27,6 +28,7 @@ export class DashboardController {
     return this.dashboard.getForSubject(request.auth0.sub);
   }
 
+  @ApiOperation({ summary: "Get Admin Dashboard" })
   @Get("admin/dashboard")
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @RequirePermissions("admin.dashboard.view")

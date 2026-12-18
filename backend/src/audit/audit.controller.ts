@@ -14,6 +14,7 @@ import { AuditQueryDto } from "./audit-query.dto";
 /** Read-only, permission-protected endpoints for immutable audit evidence. */
 export class AuditController {
   constructor(private readonly audit: AuditService) {}
+  @ApiOperation({ summary: "Y" })
   @Get(["audit-logs", "admin/audit-logs"])
   @ApiOperation({ summary: "Search immutable administrative and security audit events" })
   @ApiQuery({ name: "actor_user_id", required: false, format: "uuid" })
@@ -28,6 +29,7 @@ export class AuditController {
   list(@Query() query: AuditQueryDto) {
     return this.audit.search(query);
   }
+  @ApiOperation({ summary: "Get" })
   @Get(["audit-logs/:id", "admin/audit-logs/:id"])
   @ApiOperation({ summary: "Get one immutable audit event" })
   /** Reads one audit event by UUID. */

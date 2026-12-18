@@ -14,6 +14,7 @@ import { PresignMediaDto } from "./media.dto";
 /** Authorized metadata and presigned-URL routes for S3-compatible object storage. */
 export class MediaController {
   constructor(private readonly media: MediaService) {}
+  @ApiOperation({ summary: "Y" })
   @Post("presign")
   @RequirePermissions("media.upload")
   @ApiHeader({ name: "Idempotency-Key", required: true })
@@ -35,23 +36,24 @@ export class MediaController {
   presign(@Req() request: AuthenticatedRequest, @Body() body: PresignMediaDto, @Headers("idempotency-key") key?: string) {
     return this.media.presign(request.principal!, body, auditRequest(request), key ?? "");
   }
+  @ApiOperation({ summary: "Complete" })
   @Post(":id/complete")
   @RequirePermissions("media.upload")
-  @ApiOperation({ summary: "Validate an uploaded object and mark the asset available" })
+  @ApiOperation({ summary: "Get" })
   /** Confirms uploaded object details before making a pending asset available through the API. */
   complete(@Req() request: AuthenticatedRequest, @Param("id", new ParseUUIDPipe()) id: string) {
     return this.media.complete(request.principal!, id, auditRequest(request));
   }
   @Get(":id")
   @RequirePermissions("media.read")
-  @ApiOperation({ summary: "Get available media metadata after ownership checks" })
+  @ApiOperation({ summary: "Download" })
   /** Returns metadata only when the caller is authorized to access the asset. */
   get(@Req() request: AuthenticatedRequest, @Param("id", new ParseUUIDPipe()) id: string) {
     return this.media.get(request.principal!, id);
   }
   @Get(":id/download-url")
   @RequirePermissions("media.download")
-  @ApiOperation({ summary: "Generate a short-lived authorized media download URL" })
+  @ApiOperation({ summary: "Delete" })
   /** Returns a time-limited download URL after applying asset ownership and visibility rules. */
   download(@Req() request: AuthenticatedRequest, @Param("id", new ParseUUIDPipe()) id: string) {
     return this.media.downloadUrl(request.principal!, id);

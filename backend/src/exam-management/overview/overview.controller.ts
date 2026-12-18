@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, Put, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Auth0Guard } from "../../auth/auth0.guard";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { RequirePermissions } from "../../auth/authorization";
 import { PutOverviewDraftDto } from "./dto/put-overview-draft.dto";
 import { OverviewService } from "./overview.service";
+@ApiTags("Overview")
 @Controller()
 export class OverviewController {
   constructor(private readonly service: OverviewService) {}
@@ -30,6 +31,7 @@ export class OverviewController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Admin Overview" })
   @Get("admin/exam-cycles/:cycleId/overview")
   @RequirePermissions("exam.catalogue.read")
   adminOverview(@Param("cycleId") id: string) {

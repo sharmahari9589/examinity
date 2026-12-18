@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Auth0Guard } from "../../auth/auth0.guard";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { RequirePermissions } from "../../auth/authorization";
@@ -7,6 +7,7 @@ import type { AuthenticatedRequest } from "../../auth/auth0.guard";
 import { auditRequest } from "../../common/request-context";
 import { CancelEventDto, EventDto, EventRevisionDto } from "./dto/event.dto";
 import { EventsService } from "./events.service";
+@ApiTags("Events")
 @Controller()
 export class EventsController {
   constructor(private readonly service: EventsService) {}
@@ -31,6 +32,7 @@ export class EventsController {
   })
   @UseGuards(Auth0Guard, AuthorizationGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "List" })
   @Get("admin/exam-cycles/:cycleId/events")
   @RequirePermissions("exam.events.manage")
   list(@Param("cycleId") id: string) {

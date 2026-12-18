@@ -18,6 +18,7 @@ export class AuthController {
     private readonly sessions: SessionsService,
   ) {}
 
+  @ApiOperation({ summary: "N" })
   @Get("me")
   @ApiOperation({
     summary: "Resolve the authenticated identity to an active Examinity user and effective roles",
@@ -30,6 +31,7 @@ export class AuthController {
     return this.auth.currentUser(request.auth0);
   }
 
+  @ApiOperation({ summary: "N" })
   @Post("sync")
   @ApiOperation({
     summary: "Create or refresh the current user's local application profile from Auth0 claims",
@@ -47,6 +49,7 @@ export class AuthController {
     return this.auth.sync(request.auth0, auditRequest(request), body);
   }
 
+  @ApiOperation({ summary: "Logout" })
   @Post("logout")
   @ApiOperation({
     summary: "Revoke the current Examinity API token session and record logout",

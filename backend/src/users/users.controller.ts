@@ -46,6 +46,7 @@ import { UnlockUserDto } from "./unlock-user.dto";
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
+  @ApiOperation({ summary: "Y" })
   @Get(["users", "admin/users"])
   @ApiOperation({ summary: "List application users; requires admin.users.view" })
   @ApiQuery({ name: "status", required: false, enum: ["PENDING", "ACTIVE", "LOCKED", "SUSPENDED", "DISABLED"] })
@@ -68,6 +69,7 @@ export class UsersController {
     return this.users.list(request.principal!, query);
   }
 
+  @ApiOperation({ summary: "Get" })
   @Get(["users/:id", "admin/users/:id"])
   @RequirePermissions("admin.users.view")
   @ApiOperation({ summary: "Get a user and profile by internal Examinity UUID" })
@@ -76,6 +78,7 @@ export class UsersController {
     return this.users.get(request.principal!, id);
   }
 
+  @ApiOperation({ summary: "Preferences" })
   @Get("users/:id/preferences")
   @ApiOperation({ summary: "Read own notification preferences; self-service only" })
   /** Reads preferences for the signed-in user; the path ID must match the authenticated principal. */
@@ -83,6 +86,7 @@ export class UsersController {
     return this.users.getPreferences(request.principal!, id);
   }
 
+  @ApiOperation({ summary: "Y" })
   @Patch("users/:id/preferences")
   @ApiOperation({ summary: "Update own transactional/marketing email preferences; self-service only and audited" })
   @ApiBody({
@@ -102,6 +106,7 @@ export class UsersController {
     return this.users.updatePreferences(request.principal!, id, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Y" })
   @Patch("users/:id")
   @ApiOperation({ summary: "Update approved profile fields for self or an authorized user" })
   @ApiBody({
@@ -124,6 +129,7 @@ export class UsersController {
     return this.users.update(request.principal!, id, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Disable" })
   @Post("users/:id/disable")
   @RequirePermissions("admin.users.status.update")
   @ApiOperation({ summary: "Disable an Examinity application account" })
@@ -134,6 +140,7 @@ export class UsersController {
     return this.users.setStatus(request.principal!, id, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Enable" })
   @Post("users/:id/enable")
   @RequirePermissions("admin.users.status.update")
   @ApiOperation({ summary: "Enable an Examinity application account" })
@@ -144,6 +151,7 @@ export class UsersController {
     return this.users.setStatus(request.principal!, id, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Roles" })
   @Get(["users/:id/roles", "admin/users/:id/roles"])
   @RequirePermissions("admin.roles.view")
   @ApiOperation({ summary: "List a user's role assignments" })
@@ -152,6 +160,7 @@ export class UsersController {
     return this.users.listRoles(id);
   }
 
+  @ApiOperation({ summary: "Y" })
   @Post(["users/:id/roles", "admin/users/:id/roles"])
   @RequirePermissions("admin.roles.assign")
   @ApiOperation({ summary: "Assign an existing application role" })
@@ -177,6 +186,7 @@ export class UsersController {
     return this.users.assignRole(request.principal!, id, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Remove Role" })
   @Delete(["users/:id/roles/:roleId", "admin/users/:id/roles/:roleId"])
   @RequirePermissions("admin.roles.revoke")
   @ApiOperation({ summary: "Remove an application role assignment" })
@@ -207,6 +217,7 @@ export class UsersController {
 export class AdminUsersController {
   constructor(private readonly users: UsersService) {}
 
+  @ApiOperation({ summary: "N" })
   @Patch(":id/status")
   @RequirePermissions("admin.users.status.update")
   @ApiOperation({
@@ -225,6 +236,7 @@ export class AdminUsersController {
     return this.users.setStatus(request.principal!, id, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Lock" })
   @Post(":id/lock")
   @RequirePermissions("admin.users.lock")
   @ApiOperation({ summary: "Lock an account through the shared Module 1 lifecycle (D8)" })
@@ -257,6 +269,7 @@ export class AdminUsersController {
     return this.users.reinstate(request.principal!, id, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Approve Reinstatement" })
   @Post(":id/reinstate/approve")
   @RequirePermissions("admin.users.reinstate")
   @ApiOperation({ summary: "Approve a restricted account reinstatement request (SUPER_ADMIN only, D2)" })
@@ -269,6 +282,7 @@ export class AdminUsersController {
     return this.users.approveReinstatement(request.principal!, id, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "Reject Reinstatement" })
   @Post(":id/reinstate/reject")
   @RequirePermissions("admin.users.reinstate")
   @ApiOperation({ summary: "Reject a restricted account reinstatement request (SUPER_ADMIN only, D2)" })
@@ -281,6 +295,7 @@ export class AdminUsersController {
     return this.users.rejectReinstatement(request.principal!, id, body, auditRequest(request));
   }
 
+  @ApiOperation({ summary: "N" })
   @Post(":id/unlock")
   @RequirePermissions("admin.users.unlock")
   @ApiOperation({

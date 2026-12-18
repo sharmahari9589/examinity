@@ -17,6 +17,7 @@ export class PhoneProviderController {
     private readonly audit: AuditService,
   ) {}
 
+  @ApiOperation({ summary: "Deliver" })
   @Post("deliver")
   @ApiOperation({
     summary: "Deliver an Auth0-generated OTP over WhatsApp, falling back to SMS",
