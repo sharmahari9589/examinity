@@ -5,7 +5,13 @@ import { AssessmentService } from "./assessment.service";
 function makeService() {
   const prisma = {
     assessment: { findFirst: jest.fn(), update: jest.fn(), findUniqueOrThrow: jest.fn() },
-    assessmentVersion: { findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn() },
+    assessmentVersion: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
     assessmentSection: { findMany: jest.fn(), findFirst: jest.fn(), count: jest.fn(), update: jest.fn() },
     assessmentQuestion: { count: jest.fn(), findMany: jest.fn(), create: jest.fn() },
     $transaction: jest.fn(async (callback: (tx: unknown) => unknown) =>
@@ -14,7 +20,7 @@ function makeService() {
   };
   const audit = { record: jest.fn() };
   const consumers = { version: jest.fn(), searchCandidates: jest.fn() };
-  const workflow = { startResourceWorkflow: jest.fn(), decision: jest.fn() };
+  const workflow = { submit: jest.fn(), decide: jest.fn() };
   return { service: new AssessmentService(prisma as never, audit as never, consumers as never, workflow as never), prisma };
 }
 
@@ -39,10 +45,33 @@ describe("AssessmentService Day 1/2 rules", () => {
     );
   });
 
+  test("allows a reviewer-returned version to be corrected", async () => {
+    const { service, prisma } = makeService();
+    prisma.assessmentVersion.findFirst.mockResolvedValue({
+      id: "version-id",
+      status: "CHANGES_REQUESTED",
+      availableFrom: null,
+      availableUntil: null,
+    } as never);
+    prisma.assessmentVersion.update.mockResolvedValue({ id: "version-id", status: "CHANGES_REQUESTED" } as never);
+    const result = await service.updateSettings(
+      "assessment-id",
+      "version-id",
+      { durationSeconds: 900 },
+      { id: "editor" } as never,
+      "request",
+    );
+    expect(result.data.status).toBe("CHANGES_REQUESTED");
+  });
+
   test("requires section reorder payload to contain each section exactly once", async () => {
     const { service, prisma } = makeService();
     prisma.assessmentVersion.findFirst.mockResolvedValue({ id: "version-id", status: "DRAFT" } as never);
-    prisma.assessmentSection.findFirst.mockResolvedValue({ id: "section-id", questionSelectionMode: "FIXED", questionCount: null } as never);
+    prisma.assessmentSection.findFirst.mockResolvedValue({
+      id: "section-id",
+      questionSelectionMode: "FIXED",
+      questionCount: null,
+    } as never);
     prisma.assessmentSection.findMany.mockResolvedValue([{ id: "section-a" }, { id: "section-b" }] as never);
     await expect(service.reorderSections("assessment-id", "version-id", ["section-a", "section-a"])).rejects.toBeInstanceOf(
       UnprocessableEntityException,
@@ -136,16 +165,31 @@ describe("AssessmentService Day 1/2 rules", () => {
   test("allows a reviewer to request changes without approval permission", async () => {
     const { service, prisma } = makeService();
     prisma.assessmentVersion.findFirst.mockResolvedValue({
-      id: "version-id", status: "IN_REVIEW", workflowReferenceId: "workflow-id", assessment: { id: "assessment-id" },
+      id: "version-id",
+      status: "IN_REVIEW",
+      workflowReferenceId: "workflow-id",
+      assessment: { id: "assessment-id" },
     } as never);
-    const workflow = (service as unknown as { workflow: { decision: ReturnType<typeof jest.fn> } }).workflow;
-    workflow.decision.mockResolvedValue({ id: "workflow-id" });
-    prisma.assessmentVersion.update.mockResolvedValue({ id: "version-id", status: "CHANGES_REQUESTED" } as never);
+    const workflow = (service as unknown as { workflow: { decide: ReturnType<typeof jest.fn> } }).workflow;
+    workflow.decide.mockResolvedValue({ data: { id: "workflow-id" } });
+    prisma.assessmentVersion.updateMany.mockResolvedValue({ count: 1 } as never);
+    prisma.assessmentVersion.findUniqueOrThrow.mockResolvedValue({ id: "version-id", status: "CHANGES_REQUESTED" } as never);
     prisma.assessment.update.mockResolvedValue({ id: "assessment-id", status: "CHANGES_REQUESTED" } as never);
     const result = await service.workflowAction(
-      "assessment-id", "version-id", { action: "REQUEST_CHANGES", comments: "Please revise" },
-      { id: "reviewer", permissions: ["assessment.review"] } as never, "request",
+      "assessment-id",
+      "version-id",
+      { action: "REQUEST_CHANGES", comments: "Please revise" },
+      { id: "reviewer", permissions: ["assessment.review"] } as never,
+      "request",
     );
     expect(result.data.status).toBe("CHANGES_REQUESTED");
+    expect(workflow.decide).toHaveBeenCalledWith(
+      "ASSESSMENT_VERSION",
+      "version-id",
+      "CHANGES_REQUESTED",
+      "reviewer",
+      "Please revise",
+      "request",
+    );
   });
 });

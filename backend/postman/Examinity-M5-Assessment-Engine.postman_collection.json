@@ -1,0 +1,941 @@
+{
+  "info": {
+    "_postman_id": "8f688f68-30d0-4dc1-bf73-m5assessment",
+    "name": "Module 5 - Assessment Engine",
+    "description": "M5 Assessment Engine collection: 27 admin endpoints total, including all 6 Day 5 lifecycle APIs (validate, preview, submit review, workflow action, publish/schedule, and archive). Requires a bearer token with the matching assessment permissions. Seed examId/examCycleId and at least one published M4 question/version before running composition requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{apiAccessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api/v1"
+    },
+    {
+      "key": "apiAccessToken",
+      "value": ""
+    },
+    {
+      "key": "assessmentId",
+      "value": ""
+    },
+    {
+      "key": "versionId",
+      "value": ""
+    },
+    {
+      "key": "sectionId",
+      "value": ""
+    },
+    {
+      "key": "mappingId",
+      "value": ""
+    },
+    {
+      "key": "questionId",
+      "value": ""
+    },
+    {
+      "key": "questionVersionId",
+      "value": ""
+    },
+    {
+      "key": "languageCode",
+      "value": "en-IN"
+    },
+    {
+      "key": "examId",
+      "value": ""
+    },
+    {
+      "key": "examCycleId",
+      "value": ""
+    },
+    {
+      "key": "uniqueCode",
+      "value": "M5-POSTMAN-DEMO"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Assessments",
+      "item": [
+        {
+          "name": "Create draft assessment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{uniqueCode}}\",\n  \"title\": \"Postman M5 Sample Assessment\",\n  \"description\": \"Created from the M5 Postman collection\",\n  \"assessmentType\": \"MOCK\",\n  \"scope\": {\n    \"type\": \"EXAM\",\n    \"id\": \"{{examId}}\"\n  },\n  \"examId\": \"{{examId}}\",\n  \"examCycleId\": \"{{examCycleId}}\",\n  \"productKey\": \"POSTMAN_DEMO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"assessmentId\", pm.response.json().data.id); pm.environment.set(\"versionId\", pm.response.json().data.versions?.[0]?.id || pm.response.json().data.currentDraftVersionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List assessments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments?page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get assessment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update assessment metadata",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman M5 Sample Assessment Updated\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete draft assessment (optional; do last)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create next draft version",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"changeSummary\": \"Postman test version\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"versionId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List assessment versions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get assessment version",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Composition",
+      "item": [
+        {
+          "name": "Create fixed section",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"SEC-1\",\n  \"title\": \"General Knowledge\",\n  \"displayOrder\": 1,\n  \"questionSelectionMode\": \"FIXED\",\n  \"questionCount\": 2,\n  \"marksPerQuestion\": 1,\n  \"negativeMarksPerQuestion\": 0.25,\n  \"scoringMethod\": \"STANDARD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"sectionId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List sections",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update section",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections",
+                "sectionId"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"General Knowledge Updated\",\n  \"marksPerQuestion\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reorder sections",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/reorder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections",
+                "reorder"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sectionIds\": [\n    \"{{sectionId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete section (optional; do last)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections",
+                "sectionId"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Find published M4 question candidates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/question-candidates?exam_id={{examId}}&exam_cycle_id={{examCycleId}}&page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "question-candidates"
+              ],
+              "query": [
+                {
+                  "key": "exam_id",
+                  "value": "{{examId}}"
+                },
+                {
+                  "key": "exam_cycle_id",
+                  "value": "{{examCycleId}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d=pm.response.json().data||[]; if(d.length){pm.environment.set(\"questionId\",d[0].question_id);pm.environment.set(\"questionVersionId\",d[0].version_id);pm.environment.set(\"languageCode\",d[0].default_language||d[0].languages?.[0]?.languageCode||\"en-IN\");}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Map published question (repeat with unique version IDs)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections",
+                "sectionId",
+                "questions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questions\": [\n    {\n      \"questionId\": \"{{questionId}}\",\n      \"questionVersionId\": \"{{questionVersionId}}\",\n      \"languageCode\": \"{{languageCode}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code<300&&pm.response.json().data?.[0]?.id)pm.environment.set(\"mappingId\",pm.response.json().data[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List mapped questions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections",
+                "sectionId",
+                "questions"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update mapped question marks/order",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/questions/{{mappingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections",
+                "sectionId",
+                "questions",
+                "mappingId"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"marks\": 2,\n  \"negativeMarks\": 0.5,\n  \"displayOrder\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Remove mapped question (optional; do last)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/questions/{{mappingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections",
+                "sectionId",
+                "questions",
+                "mappingId"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set random selection rules",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/question-selection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections",
+                "sectionId",
+                "question-selection"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"RANDOM\",\n  \"questionCount\": 2,\n  \"filters\": {\n    \"exam_id\": \"{{examId}}\",\n    \"exam_cycle_id\": \"{{examCycleId}}\",\n    \"language_code\": \"en-IN\",\n    \"difficulty\": \"MEDIUM\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Preview random selection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/questions/randomize-preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "sections",
+                "sectionId",
+                "questions",
+                "randomize-preview"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"RANDOM\",\n  \"questionCount\": 2,\n  \"filters\": {\n    \"exam_id\": \"{{examId}}\",\n    \"exam_cycle_id\": \"{{examCycleId}}\",\n    \"language_code\": \"en-IN\",\n    \"difficulty\": \"MEDIUM\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Lifecycle",
+      "item": [
+        {
+          "name": "Update assessment settings",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"durationSeconds\": 3600,\n  \"maxAttempts\": 1,\n  \"randomizeQuestions\": false,\n  \"randomizeOptions\": false,\n  \"allowPause\": false,\n  \"allowNavigation\": true,\n  \"allowBackNavigation\": true,\n  \"showResultImmediately\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Validate assessment version",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "validate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Preview assessment version",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "preview"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Submit version for review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/submit-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "submit-review"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comments\": \"Postman review test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Apply workflow action (requires reviewer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/workflow-action",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "workflow-action"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"comments\": \"Approved from Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Publish now or schedule assessment version (requires publish permission)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "versions",
+                "versionId",
+                "publish"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Omit scheduledAt to publish immediately. To schedule, provide a future ISO 8601 date-time, for example {\"scheduledAt\":\"2030-01-15T10:00:00Z\"}. The versionId is taken from the URL."
+          }
+        },
+        {
+          "name": "Archive assessment (optional; do last)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/archive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assessments",
+                "assessmentId",
+                "archive"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Postman test cleanup\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "M5 lifecycle workflow: 7 requests total (one settings request plus the 6 Day 5 validate/preview/review/workflow/publish/archive APIs)."
+    }
+  ]
+}

@@ -7,8 +7,12 @@
 /.env.*
 !/.env.example
 
-# Ignore entire Postman folder
-/postman/
+# Keep the versioned M5 API collection; leave other local Postman files private.
+/postman/*
+!/postman/Examinity-M5-Assessment-Engine.postman_collection.json
+!/postman/Examinity-Modules-APIolld.postman_collection.json
+!/postman/Examinity-Local-Dev.postman_environment.json
+!/postman/Examinity-Modules-Postman-README.md
 
 # Local Claude workflow configuration.
 /.claude/

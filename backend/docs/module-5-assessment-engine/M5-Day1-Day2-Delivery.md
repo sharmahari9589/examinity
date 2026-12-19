@@ -1,4 +1,4 @@
-# M5 Assessment Engine � Day 1 through Day 3 Delivery
+# M5 Assessment Engine � Day 1 through Day 5 Delivery
 
 ## Scope and source of truth
 
@@ -71,7 +71,11 @@ The API Inventory identifies these routes as Functional-only additions awaiting 
 3. Seed the new permission codes using the shared platform seed.
 4. Grant assessment permissions through the existing M1 role/permission administration APIs.
 
-## Day 3 � readiness, preview, review, publication, and archive
+## Day 5 � readiness, preview, review, publication, and archive
+
+### M5 API inventory count
+
+The assessment module exposes **27 admin endpoints** in total: 8 assessment/version APIs, 12 composition APIs, and 7 lifecycle-folder APIs. The lifecycle folder contains the settings endpoint plus the **6 Day 5 APIs (D1–D6)**. All 27 routes are represented in the Swagger document and the M5 Postman collection.
 
 Implemented the Phase 5 D1�D6 lifecycle slice from the API Inventory:
 
@@ -81,6 +85,9 @@ Implemented the Phase 5 D1�D6 lifecycle slice from the API Inventory:
 - `POST /api/v1/admin/assessments/{assessmentId}/versions/{versionId}/workflow-action` applies `APPROVE`, `REQUEST_CHANGES`, or `REJECT` through M3. The caller must have `assessment.approve` for approval or `assessment.review` for other decisions; comments are required for request-changes/reject.
 - `POST /api/v1/admin/assessments/{assessmentId}/versions/{versionId}/publish` publishes an approved version immediately or records a future publication. Scheduled publication revalidates and uses a conditional database claim so concurrent app instances cannot publish the same record twice.
 - `POST /api/v1/admin/assessments/{assessmentId}/archive` archives the assessment, cancels pending scheduled publication records, and preserves version/publication history.
+- Review submission and decisions use M3's external workflow service, including append-only event history, audit records, assigned-reviewer checks, and concurrency checks. Returned versions can be edited and resubmitted.
+- Publish requests take only the optional `scheduledAt` field; the version identity comes from the route. Scheduling and immediate publication have distinct audit events. Scheduling a replacement leaves the currently published version live until the replacement is promoted.
+- Validation requests are audited with their finding counts. Publish and archive transitions use conditional updates to reject stale requests; archive accepts an optional reason.
 
 Added M5 publication records and lifecycle timestamps to Prisma plus a database migration. Added M5 validation/review/publish/archive permissions and audit action codes. The shared M3 adapter now accepts external resource/workflow types and keeps the existing M4 question workflow call compatible.
 

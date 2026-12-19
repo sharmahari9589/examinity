@@ -1,0 +1,3858 @@
+{
+  "info": {
+    "_postman_id": "3df442ad-3d7e-4ee5-a2e9-examinity-modules-api",
+    "name": "Examinity Modules API (M4 + M5)",
+    "description": "Examinity Module 2 taxonomy bootstrap, Module 4 Question Bank, and Module 5 Assessment Engine API collection. Run the Module 2 bootstrap folder to create and capture all classification IDs before creating M4 questions.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{apiAccessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api/v1"
+    },
+    {
+      "key": "apiAccessToken",
+      "value": ""
+    },
+    {
+      "key": "mockIssuerUrl",
+      "value": "http://127.0.0.1:4011"
+    },
+    {
+      "key": "assessmentId",
+      "value": ""
+    },
+    {
+      "key": "versionId",
+      "value": ""
+    },
+    {
+      "key": "sectionId",
+      "value": ""
+    },
+    {
+      "key": "mappingId",
+      "value": ""
+    },
+    {
+      "key": "questionId",
+      "value": ""
+    },
+    {
+      "key": "questionVersionId",
+      "value": ""
+    },
+    {
+      "key": "languageCode",
+      "value": "en-IN"
+    },
+    {
+      "key": "workflowId",
+      "value": ""
+    },
+    {
+      "key": "publicationId",
+      "value": ""
+    },
+    {
+      "key": "examId",
+      "value": ""
+    },
+    {
+      "key": "examCycleId",
+      "value": ""
+    },
+    {
+      "key": "uniqueCode",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Local Auth",
+      "description": "Run the local mock admin token request first. Select Examinity Local Dev (Modules 1-5); the request captures apiAccessToken automatically.",
+      "item": [
+        {
+          "name": "Issue local admin API access token",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profile\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{mockIssuerUrl}}/oauth/token",
+              "host": [
+                "{{mockIssuerUrl}}"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "description": "Local development only. Requires the mock issuer started by `corepack pnpm client:demo`. The returned token expires after 15 minutes; run this request again to refresh it."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('mock admin token issued', () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json().access_token; pm.expect(token, 'access_token').to.be.a('string').and.not.empty;",
+                  "pm.environment.set('apiAccessToken', token); pm.collectionVariables.set('apiAccessToken', token);",
+                  "pm.test('token captured for collection auth', () => pm.expect(pm.environment.get('apiAccessToken') || pm.collectionVariables.get('apiAccessToken')).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Module 2 - Create question classification data",
+      "description": "Run requests in order. It creates an active exam, its cycle, a syllabus draft, and the subject/topic needed by Module 4 question classifications. Every ID is captured automatically.",
+      "item": [
+        {
+          "name": "01 Create active exam category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Demo Category\",\n  \"slug\": \"postman-demo-{{uniqueCode}}\",\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/exam-categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "exam-categories"
+              ]
+            },
+            "description": "Run in order after issuing the local admin token. This creates fresh Module 2 taxonomy records and stores each returned ID in the selected environment."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('uniqueCode', Date.now().toString());",
+                  "['m2CategoryId','m2ExamBodyId','m2ExamId','m2CycleId','m2SyllabusId','m2SyllabusVersionId','m2SyllabusStageId','m2SyllabusPaperId','m2SyllabusSubjectId','m2SyllabusTopicId'].forEach((key) => pm.environment.unset(key));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created resource', () => pm.response.to.have.status(201));",
+                  "const resource = pm.response.json().data; pm.expect(resource && resource.id, 'resource id').to.be.a('string').and.not.empty; pm.environment.set('m2CategoryId', resource.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Create exam authority",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Demo Authority\",\n  \"slug\": \"postman-authority-{{uniqueCode}}\",\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/exam-bodies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "exam-bodies"
+              ]
+            },
+            "description": "Run in order after issuing the local admin token. This creates fresh Module 2 taxonomy records and stores each returned ID in the selected environment."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created resource', () => pm.response.to.have.status(201));",
+                  "const resource = pm.response.json().data; pm.expect(resource && resource.id, 'resource id').to.be.a('string').and.not.empty; pm.environment.set('m2ExamBodyId', resource.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Create active exam",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Demo Exam\",\n  \"slug\": \"postman-exam-{{uniqueCode}}\",\n  \"exam_body_id\": \"{{m2ExamBodyId}}\",\n  \"exam_scope\": \"NATIONAL\",\n  \"status\": \"ACTIVE\",\n  \"category_ids\": [\n    \"{{m2CategoryId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/exams",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "exams"
+              ]
+            },
+            "description": "Run in order after issuing the local admin token. This creates fresh Module 2 taxonomy records and stores each returned ID in the selected environment."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created resource', () => pm.response.to.have.status(201));",
+                  "const resource = pm.response.json().data; pm.expect(resource && resource.id, 'resource id').to.be.a('string').and.not.empty; pm.environment.set('m2ExamId', resource.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Create exam cycle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cycle_year\": 2026,\n  \"cycle_code\": \"POSTMAN-{{uniqueCode}}\",\n  \"cycle_label\": \"Postman Demo 2026\",\n  \"cycle_status\": \"UPCOMING\",\n  \"publication_status\": \"UNPUBLISHED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/exams/{{m2ExamId}}/cycles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "exams",
+                "{{m2ExamId}}",
+                "cycles"
+              ]
+            },
+            "description": "Run in order after issuing the local admin token. This creates fresh Module 2 taxonomy records and stores each returned ID in the selected environment."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created resource', () => pm.response.to.have.status(201));",
+                  "const resource = pm.response.json().data; pm.expect(resource && resource.id, 'resource id').to.be.a('string').and.not.empty; pm.environment.set('m2CycleId', resource.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Create syllabus",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman Demo Syllabus\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/exam-cycles/{{m2CycleId}}/syllabus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "exam-cycles",
+                "{{m2CycleId}}",
+                "syllabus"
+              ]
+            },
+            "description": "Run in order after issuing the local admin token. This creates fresh Module 2 taxonomy records and stores each returned ID in the selected environment."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created resource', () => pm.response.to.have.status(201));",
+                  "const resource = pm.response.json().data; pm.expect(resource && resource.id, 'resource id').to.be.a('string').and.not.empty; pm.environment.set('m2SyllabusId', resource.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 Create syllabus version",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"versionLabel\": \"Postman Demo v1\",\n  \"languageDefault\": \"en\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/syllabuses/{{m2SyllabusId}}/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "syllabuses",
+                "{{m2SyllabusId}}",
+                "versions"
+              ]
+            },
+            "description": "Run in order after issuing the local admin token. This creates fresh Module 2 taxonomy records and stores each returned ID in the selected environment."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created resource', () => pm.response.to.have.status(201));",
+                  "const resource = pm.response.json().data; pm.expect(resource && resource.id, 'resource id').to.be.a('string').and.not.empty; pm.environment.set('m2SyllabusVersionId', resource.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 Add syllabus stage",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"General Studies\",\n  \"sequence\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/syllabus-versions/{{m2SyllabusVersionId}}/stages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "syllabus-versions",
+                "{{m2SyllabusVersionId}}",
+                "stages"
+              ]
+            },
+            "description": "Run in order after issuing the local admin token. This creates fresh Module 2 taxonomy records and stores each returned ID in the selected environment."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created resource', () => pm.response.to.have.status(201));",
+                  "const resource = pm.response.json().data; pm.expect(resource && resource.id, 'resource id').to.be.a('string').and.not.empty; pm.environment.set('m2SyllabusStageId', resource.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 Add syllabus paper",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Paper 1\",\n  \"sequence\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/syllabus-stages/{{m2SyllabusStageId}}/papers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "syllabus-stages",
+                "{{m2SyllabusStageId}}",
+                "papers"
+              ]
+            },
+            "description": "Run in order after issuing the local admin token. This creates fresh Module 2 taxonomy records and stores each returned ID in the selected environment."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created resource', () => pm.response.to.have.status(201));",
+                  "const resource = pm.response.json().data; pm.expect(resource && resource.id, 'resource id').to.be.a('string').and.not.empty; pm.environment.set('m2SyllabusPaperId', resource.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 Add syllabus subject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"General Knowledge\",\n  \"sequence\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/syllabus-papers/{{m2SyllabusPaperId}}/subjects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "syllabus-papers",
+                "{{m2SyllabusPaperId}}",
+                "subjects"
+              ]
+            },
+            "description": "Run in order after issuing the local admin token. This creates fresh Module 2 taxonomy records and stores each returned ID in the selected environment."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created resource', () => pm.response.to.have.status(201));",
+                  "const resource = pm.response.json().data; pm.expect(resource && resource.id, 'resource id').to.be.a('string').and.not.empty; pm.environment.set('m2SyllabusSubjectId', resource.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 Add syllabus topic",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Indian Geography\",\n  \"displayOrder\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/syllabus-subjects/{{m2SyllabusSubjectId}}/topics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "syllabus-subjects",
+                "{{m2SyllabusSubjectId}}",
+                "topics"
+              ]
+            },
+            "description": "Run in order after issuing the local admin token. This creates fresh Module 2 taxonomy records and stores each returned ID in the selected environment."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created resource', () => pm.response.to.have.status(201));",
+                  "const resource = pm.response.json().data; pm.expect(resource && resource.id, 'resource id').to.be.a('string').and.not.empty; pm.environment.set('m2SyllabusTopicId', resource.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Module 4 - Question Bank",
+      "description": "Complete Module 4 Question Bank API collection: authoring, workflow, catalog, imports, and analytics.",
+      "item": [
+        {
+          "name": "01 - Questions and search",
+          "description": "Run after the Module 2 exam, cycle, subject, and topic variables have been captured.",
+          "item": [
+            {
+              "name": "Create draft question",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"question_type\": \"MCQ_SINGLE\",\n  \"primary_language\": \"en-IN\",\n  \"difficulty\": \"EASY\",\n  \"cognitive_level\": \"REMEMBER\",\n  \"source_type\": \"ORIGINAL\",\n  \"default_marks\": 1,\n  \"default_negative_marks\": 0,\n  \"languages\": [\n    {\n      \"language_code\": \"en-IN\",\n      \"stem\": {\n        \"text\": \"What is the capital of India?\"\n      },\n      \"options\": [\n        {\n          \"key\": \"A\",\n          \"text\": \"Mumbai\"\n        },\n        {\n          \"key\": \"B\",\n          \"text\": \"New Delhi\"\n        }\n      ],\n      \"answer\": {\n        \"type\": \"OPTION_KEYS\",\n        \"correctOptionKeys\": [\n          \"B\"\n        ]\n      },\n      \"explanation\": {\n        \"text\": \"New Delhi is the capital of India.\"\n      }\n    }\n  ],\n  \"classifications\": [\n    {\n      \"exam_id\": \"{{m2ExamId}}\",\n      \"exam_cycle_id\": \"{{m2CycleId}}\",\n      \"subject_id\": \"{{m2SyllabusSubjectId}}\",\n      \"topic_id\": \"{{m2SyllabusTopicId}}\",\n      \"is_primary\": true\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.response.to.have.status(201);",
+                      "const data = pm.response.json().data; pm.environment.set('questionId', data.id);",
+                      "pm.test('question draft was created', () => pm.expect(data.question_code).to.match(/^QBM-/));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List questions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions?page=1&limit=25",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions?page=1&limit=25"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get question and capture row version",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.response.to.have.status(200);",
+                      "pm.environment.set('questionRowVersion', pm.response.json().data.rowVersion);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Preview question without answer",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/preview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "preview"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update draft question",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"question_type\": \"MCQ_SINGLE\",\n  \"primary_language\": \"en-IN\",\n  \"difficulty\": \"MODERATE\",\n  \"cognitive_level\": \"REMEMBER\",\n  \"source_type\": \"ORIGINAL\",\n  \"default_marks\": 1,\n  \"default_negative_marks\": 0,\n  \"languages\": [\n    {\n      \"language_code\": \"en-IN\",\n      \"stem\": {\n        \"text\": \"What is the capital of India?\"\n      },\n      \"options\": [\n        {\n          \"key\": \"A\",\n          \"text\": \"Mumbai\"\n        },\n        {\n          \"key\": \"B\",\n          \"text\": \"New Delhi\"\n        }\n      ],\n      \"answer\": {\n        \"type\": \"OPTION_KEYS\",\n        \"correctOptionKeys\": [\n          \"B\"\n        ]\n      },\n      \"explanation\": {\n        \"text\": \"New Delhi is the capital of India.\"\n      }\n    }\n  ],\n  \"classifications\": [\n    {\n      \"exam_id\": \"{{m2ExamId}}\",\n      \"exam_cycle_id\": \"{{m2CycleId}}\",\n      \"subject_id\": \"{{m2SyllabusSubjectId}}\",\n      \"topic_id\": \"{{m2SyllabusTopicId}}\",\n      \"is_primary\": true\n    }\n  ],\n  \"expected_row_version\": \"{{questionRowVersion}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.response.to.have.status(200);",
+                      "pm.environment.set('questionRowVersion', pm.response.json().data.row_version);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Duplicate question",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "duplicate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get question usage",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/usage",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "usage"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Passage children",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/passage-children",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "passage-children"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Search questions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/search?query=QBM&page=1&limit=25",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "search?query=QBM&page=1&limit=25"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "02 - Versions",
+          "item": [
+            {
+              "name": "List versions and capture latest version",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "versions"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.response.to.have.status(200);",
+                      "const item = pm.response.json().data[0]; if (item) pm.environment.set('questionVersionId', item.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get version",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/versions/{{questionVersionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "versions",
+                    "{{questionVersionId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create a new version",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"source_version_id\": \"{{questionVersionId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "versions"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Compare version",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/versions/{{questionVersionId}}/diff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "versions",
+                    "{{questionVersionId}}",
+                    "diff"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Validate version",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/versions/{{questionVersionId}}/validate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "versions",
+                    "{{questionVersionId}}",
+                    "validate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get protected authoring version",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/versions/{{questionVersionId}}/authoring",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "versions",
+                    "{{questionVersionId}}",
+                    "authoring"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "03 - Languages",
+          "item": [
+            {
+              "name": "List languages",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/languages",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "languages"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Add Hindi language",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"language_code\": \"hi-IN\",\n  \"stem\": {\n    \"text\": \"भारत की राजधानी क्या है?\"\n  },\n  \"options\": [\n    {\n      \"key\": \"A\",\n      \"text\": \"मुंबई\"\n    },\n    {\n      \"key\": \"B\",\n      \"text\": \"नई दिल्ली\"\n    }\n  ],\n  \"answer\": {\n    \"type\": \"OPTION_KEYS\",\n    \"correctOptionKeys\": [\n      \"B\"\n    ]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/languages",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "languages"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.response.to.have.status(201);",
+                      "pm.environment.set('questionLanguageId', pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update Hindi language",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"explanation\": {\n    \"text\": \"नई दिल्ली भारत की राजधानी है।\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/languages/{{questionLanguageId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "languages",
+                    "{{questionLanguageId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Validate Hindi language",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/languages/{{questionLanguageId}}/validate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "languages",
+                    "{{questionLanguageId}}",
+                    "validate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Hindi language",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/languages/{{questionLanguageId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "languages",
+                    "{{questionLanguageId}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "04 - Lifecycle",
+          "description": "Submit a validated draft before entering review. Retirement and restoration require a currently published or retired question respectively.",
+          "item": [
+            {
+              "name": "Submit question for review",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version_id\": \"{{questionVersionId}}\",\n  \"comments\": \"Submitted for academic review.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/submit",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "submit"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Retire published question",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Question content is outdated.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/retire",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "retire"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Restore retired question",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Question was revalidated.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "restore"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "05 - Review",
+          "description": "Set questionId and questionVersionId to a submitted test question before running a decision path. Request-changes and reject require separate fresh submitted versions.",
+          "item": [
+            {
+              "name": "Review queue",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/review-queue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "review-queue"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Assign reviewer",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version_id\": \"{{questionVersionId}}\",\n  \"reviewer_user_id\": \"{{userId}}\",\n  \"comments\": \"Please verify the question and answer configuration.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/assign-reviewer",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "assign-reviewer"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Claim review",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version_id\": \"{{questionVersionId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/claim-review",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "claim-review"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Submit approved review",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version_id\": \"{{questionVersionId}}\",\n  \"decision\": \"APPROVE_REVIEW\",\n  \"comments\": \"Academic accuracy verified.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/reviews",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "reviews"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get review history",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/reviews?version_id={{questionVersionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "reviews?version_id={{questionVersionId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Request changes",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version_id\": \"{{questionVersionId}}\",\n  \"comments\": \"Please clarify the explanation.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/request-changes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "request-changes"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Reject question",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version_id\": \"{{questionVersionId}}\",\n  \"comments\": \"The question has an invalid answer configuration.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/reject",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "reject"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "06 - Approval",
+          "description": "Use a second authorised administrator token for approval. The API rejects self-approval by the question creator. The question must have an APPROVE_REVIEW decision first.",
+          "item": [
+            {
+              "name": "Approval queue",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/approval-queue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "approval-queue"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Approve reviewed question",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version_id\": \"{{questionVersionId}}\",\n  \"comments\": \"Approved for publication.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/approve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "approve"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Return reviewed question for changes",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version_id\": \"{{questionVersionId}}\",\n  \"comments\": \"Please correct the explanation before approval.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/return-for-changes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "return-for-changes"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "07 - Publication",
+          "description": "Publication and scheduling require an approved version. Use separate approved test versions for immediate publish and scheduled-publication paths.",
+          "item": [
+            {
+              "name": "Publication queue",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/publication-queue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "publication-queue"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Published questions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/published",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "published"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Scheduled questions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/scheduled",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "scheduled"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Retired questions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/retired",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "retired"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Publish approved question",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version_id\": \"{{questionVersionId}}\",\n  \"comments\": \"Approved publication.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "publish"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Schedule approved question",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version_id\": \"{{questionVersionId}}\",\n  \"publish_at\": \"2030-01-01T10:00:00.000Z\",\n  \"timezone\": \"Asia/Kolkata\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "schedule"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Cancel scheduled publication",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"comments\": \"Schedule is no longer required.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/cancel-schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "cancel-schedule"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Unpublish question",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Publication was withdrawn for correction.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}/unpublish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}",
+                    "unpublish"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "08 - Catalog",
+          "item": [
+            {
+              "name": "List question types",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/question-types",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "question-types"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List difficulty levels",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/difficulty-levels",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "difficulty-levels"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List cognitive levels",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/cognitive-levels",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "cognitive-levels"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List source types",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/source-types",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "source-types"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List tags",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/tags?page=1&limit=25",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "tags?page=1&limit=25"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create tag",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman catalog tag\",\n  \"description\": \"Created by Module 4 Postman flow.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/tags",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "tags"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.response.to.have.status(201);",
+                      "pm.environment.set('questionTagId', pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update tag",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Updated Postman catalog tag\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/tags/{{questionTagId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "tags",
+                    "{{questionTagId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Deactivate tag",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/tags/{{questionTagId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "tags",
+                    "{{questionTagId}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "09 - Imports",
+          "description": "Create a completed M1 media asset and set mediaId before use.",
+          "item": [
+            {
+              "name": "Import templates",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/imports/templates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "imports",
+                    "templates"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create import job",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"file_media_id\": \"{{mediaId}}\",\n  \"file_name\": \"questions.json\",\n  \"import_format\": \"JSON\",\n  \"idempotency_key\": \"qbm-postman-import-001\",\n  \"rows\": [\n    {\n      \"raw_data\": {\n        \"question_type\": \"MCQ_SINGLE\",\n        \"primary_language\": \"en-IN\",\n        \"difficulty\": \"EASY\",\n        \"source_type\": \"ORIGINAL\"\n      }\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/imports",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "imports"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.response.to.have.status(201);",
+                      "pm.environment.set('questionImportJobId', pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List import jobs",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/imports",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "imports"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get import job",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/imports/{{questionImportJobId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "imports",
+                    "{{questionImportJobId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Validate import",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/imports/{{questionImportJobId}}/validate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "imports",
+                    "{{questionImportJobId}}",
+                    "validate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get import errors",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/imports/{{questionImportJobId}}/errors",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "imports",
+                    "{{questionImportJobId}}",
+                    "errors"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Preview import",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/imports/{{questionImportJobId}}/preview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "imports",
+                    "{{questionImportJobId}}",
+                    "preview"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Confirm import",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/imports/{{questionImportJobId}}/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "imports",
+                    "{{questionImportJobId}}",
+                    "confirm"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Retry import",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/imports/{{questionImportJobId}}/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "imports",
+                    "{{questionImportJobId}}",
+                    "retry"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "10 - Configuration",
+          "item": [
+            {
+              "name": "List Question Bank configuration",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/configuration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "configuration"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update Question Bank configuration",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"key\": \"qbm.option_limits\",\n  \"value\": {\n    \"minimum_mcq_options\": 2,\n    \"maximum_mcq_options\": 6\n  },\n  \"reason\": \"Postman configuration check.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/configuration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "configuration"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "11 - Analytics",
+          "description": "Read-only Question Bank metrics. These requests require question.read and need no setup beyond existing Question Bank data.",
+          "item": [
+            {
+              "name": "Analytics overview",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/analytics/overview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "analytics",
+                    "overview"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Analytics dashboard",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/analytics/dashboard",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "analytics",
+                    "dashboard"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Analytics by exam",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/analytics/by-exam",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "analytics",
+                    "by-exam"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Analytics by subject",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/analytics/by-subject",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "analytics",
+                    "by-subject"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Analytics by topic",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/analytics/by-topic",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "analytics",
+                    "by-topic"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Analytics by type",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/analytics/by-type",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "analytics",
+                    "by-type"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Analytics by difficulty",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/analytics/by-difficulty",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "analytics",
+                    "by-difficulty"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Analytics by language",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/analytics/by-language",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "analytics",
+                    "by-language"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Analytics lifecycle",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/analytics/lifecycle",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "analytics",
+                    "lifecycle"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "12 - Downstream consumers",
+          "description": "Server-to-server APIs requiring question.consume. These return answer configuration only to explicitly authorized consumers.",
+          "item": [
+            {
+              "name": "Resolve current published question",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/published/questions/{{questionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "published",
+                    "questions",
+                    "{{questionId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Resolve published historical version",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/published/questions/{{questionId}}/versions/{{questionVersionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "published",
+                    "questions",
+                    "{{questionId}}",
+                    "versions",
+                    "{{questionVersionId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Bulk resolve published versions",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"references\": [\n    {\n      \"question_id\": \"{{questionId}}\",\n      \"version_id\": \"{{questionVersionId}}\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/published/questions/bulk-resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "published",
+                    "questions",
+                    "bulk-resolve"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Register question usage",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"question_id\": \"{{questionId}}\",\n  \"version_id\": \"{{questionVersionId}}\",\n  \"consumer_module\": \"ASSESSMENT\",\n  \"consumer_object_id\": \"postman-assessment-001\",\n  \"consumer_object_type\": \"ASSESSMENT\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/question-usages",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "question-usages"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "99 - Cleanup",
+          "description": "Run only after the version and language requests. Deletes the draft test question through the supported soft-delete endpoint.",
+          "item": [
+            {
+              "name": "Soft-delete draft question",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/question-bank/questions/{{questionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "question-bank",
+                    "questions",
+                    "{{questionId}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Module 5 - Assessment Engine",
+      "description": "27 M5 assessment APIs. Start with the ordered full-flow folder; the additional draft/alternate-path folder covers the remaining endpoints.",
+      "item": [
+        {
+          "name": "01 - Full M5 authoring-to-publication flow (run in order)",
+          "description": "Runs the complete 15-request flow: create assessment, configure one section, find and pin an existing published M4 question, validate/preview, submit to M3, approve, publish, then archive. Requires a local admin token with assessment permissions and at least one published M4 question with en-IN. The final archive is terminal.",
+          "item": [
+            {
+              "name": "01 - Create assessment and capture IDs",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"M5-POSTMAN-E2E\",\n  \"title\": \"M5 Postman End-to-End Assessment\",\n  \"description\": \"Assessment created by the M5 Postman full-flow collection.\",\n  \"assessmentType\": \"MOCK\",\n  \"productKey\": \"POSTMAN_E2E\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Creates a standalone M5 assessment without optional Module 2 references. A pre-request script assigns a unique code; the response captures assessmentId and versionId."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = JSON.parse(pm.request.body.raw); body.code = 'M5-PM-' + Date.now(); pm.request.body.update(JSON.stringify(body, null, 2));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "const d=pm.response.json().data; pm.expect(d.id).to.be.a('string'); pm.environment.set('assessmentId',d.id); pm.collectionVariables.set('assessmentId',d.id); const v=d.versions?.[0]?.id||d.currentDraftVersionId; pm.expect(v).to.be.a('string'); pm.environment.set('versionId',v); pm.collectionVariables.set('versionId',v);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - List assessments",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments?page=1&pageSize=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "03 - Get created assessment",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId"
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "04 - Update assessment metadata",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Postman M5 Sample Assessment Updated\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "05 - Set valid assessment settings",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "settings"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"durationSeconds\": 3600,\n  \"maxAttempts\": 1,\n  \"randomizeQuestions\": false,\n  \"randomizeOptions\": false,\n  \"allowPause\": false,\n  \"allowNavigation\": true,\n  \"allowBackNavigation\": true,\n  \"showResultImmediately\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "06 - Create fixed one-question section",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"SEC-1\",\n  \"title\": \"General Knowledge\",\n  \"displayOrder\": 1,\n  \"questionSelectionMode\": \"FIXED\",\n  \"questionCount\": 1,\n  \"marksPerQuestion\": 1,\n  \"negativeMarksPerQuestion\": 0.25,\n  \"scoringMethod\": \"STANDARD\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "const id=pm.response.json().data.id; pm.environment.set('sectionId',id); pm.collectionVariables.set('sectionId',id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "07 - Find a published M4 question (required prerequisite)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/question-candidates?page=1&pageSize=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "{{assessmentId}}",
+                    "versions",
+                    "{{versionId}}",
+                    "question-candidates"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Searches without Module 2 filters so the first available published M4 question can be used. Requires at least one published M4 question with an en-IN language version."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d=pm.response.json().data||[]; pm.expect(d.length,'a published M4 question is required').to.be.above(0); const q=d[0]; pm.environment.set('questionId',q.question_id); pm.collectionVariables.set('questionId',q.question_id); pm.environment.set('questionVersionId',q.version_id); pm.collectionVariables.set('questionVersionId',q.version_id); const lang=q.default_language||q.languages?.[0]?.languageCode||'en-IN'; pm.environment.set('languageCode',lang); pm.collectionVariables.set('languageCode',lang);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "08 - Map the captured published question",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/questions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections",
+                    "sectionId",
+                    "questions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"questions\": [\n    {\n      \"questionId\": \"{{questionId}}\",\n      \"questionVersionId\": \"{{questionVersionId}}\",\n      \"languageCode\": \"{{languageCode}}\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "const d=pm.response.json().data; pm.expect(d.length).to.equal(1); const id=d[0].id; pm.environment.set('mappingId',id); pm.collectionVariables.set('mappingId',id); pm.expect(d[0]).not.to.have.property('answerSnapshot');"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "09 - Confirm mapped question is answer-safe",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/questions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections",
+                    "sectionId",
+                    "questions"
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.expect(pm.response.json().data.length).to.equal(1);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "10 - Validate assessment version",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/validate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "validate"
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.expect(pm.response.json().data.valid,'assessment readiness').to.equal(true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "11 - Preview without answer keys or attempt creation",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/preview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "preview"
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d=pm.response.json().data; pm.expect(d.createsAttempt).to.equal(false); d.sections.forEach(s=>s.questions.forEach(q=>pm.expect(q).not.to.have.property('answerSnapshot')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "12 - Submit version for M3 review",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/submit-review",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "submit-review"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"comments\": \"Postman review test\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "const d=pm.response.json().data; pm.expect(d.status).to.equal('IN_REVIEW'); pm.environment.set('workflowId',d.workflowId); pm.collectionVariables.set('workflowId',d.workflowId);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "13 - Approve the review (local admin must have assessment.approve)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/workflow-action",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "workflow-action"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"APPROVE\",\n  \"comments\": \"Approved from Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.expect(pm.response.json().data.status).to.equal('APPROVED');"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "14 - Publish approved version immediately",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "publish"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "This full-flow request publishes immediately. To test scheduling instead, use the optional request in the alternate publication examples or add a future scheduledAt ISO date-time."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "const d=pm.response.json().data; pm.expect(d.status).to.equal('PUBLISHED'); pm.environment.set('publicationId',d.id); pm.collectionVariables.set('publicationId',d.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "15 - Archive assessment (terminal step)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/archive",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "archive"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Postman test cleanup\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.expect(pm.response.json().data.status).to.equal('ARCHIVED');"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "02 - Other M5 endpoints (draft / alternate-path operations)",
+          "description": "These 12 additional M5 endpoints are included for API coverage. Run them against a fresh DRAFT version before submit-review/publish/archive. Random selection is an alternative to fixed question mapping; do not run both modes on the same section without first removing fixed mappings.",
+          "item": [
+            {
+              "name": "Delete draft assessment (optional; do last)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create next draft version",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"changeSummary\": \"Postman test version\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List assessment versions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get assessment version",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List sections",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update section",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections",
+                    "sectionId"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"General Knowledge Updated\",\n  \"marksPerQuestion\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reorder sections",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/reorder",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections",
+                    "reorder"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sectionIds\": [\n    \"{{sectionId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Delete section (optional; do last)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections",
+                    "sectionId"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update mapped question marks/order",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/questions/{{mappingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections",
+                    "sectionId",
+                    "questions",
+                    "mappingId"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marks\": 2,\n  \"negativeMarks\": 0.5,\n  \"displayOrder\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Remove mapped question (optional; do last)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/questions/{{mappingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections",
+                    "sectionId",
+                    "questions",
+                    "mappingId"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Set random selection rules",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/question-selection",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections",
+                    "sectionId",
+                    "question-selection"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mode\": \"RANDOM\",\n  \"questionCount\": 1,\n  \"filters\": {\n    \"language_code\": \"en-IN\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Preview random selection",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/assessments/{{assessmentId}}/versions/{{versionId}}/sections/{{sectionId}}/questions/randomize-preview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "assessments",
+                    "assessmentId",
+                    "versions",
+                    "versionId",
+                    "sections",
+                    "sectionId",
+                    "questions",
+                    "randomize-preview"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mode\": \"RANDOM\",\n  \"questionCount\": 1,\n  \"filters\": {\n    \"language_code\": \"en-IN\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

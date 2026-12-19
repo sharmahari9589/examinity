@@ -14,7 +14,7 @@ import { PrismaService } from "../database/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { AuditAction } from "../audit/audit-actions";
 import { QuestionConsumersService } from "../question-bank/consumers/consumers.service";
-import { M3WorkflowAdapter } from "../question-bank/integrations/m3-workflow.adapter";
+import { ExternalWorkflowService } from "../cms/workflow/external-workflow.service";
 import type { InternalPrincipal } from "../auth/auth0.guard";
 import {
   AddQuestionsDto,
@@ -51,7 +51,7 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly questions: QuestionConsumersService,
-    private readonly workflow: M3WorkflowAdapter,
+    private readonly workflow: ExternalWorkflowService,
   ) {}
 
   /** Starts the idempotent scheduled-publication poller used by the existing M4 pattern. */
@@ -310,7 +310,8 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
   /** Creates one section in a draft assessment version. */
   async createSection(id: string, versionId: string, dto: CreateSectionDto) {
     await this.requireDraftVersion(id, versionId);
-    if (dto.marksPerQuestion !== undefined && dto.marksPerQuestion < 0) throw new UnprocessableEntityException("marksPerQuestion must be non-negative");
+    if (dto.marksPerQuestion !== undefined && dto.marksPerQuestion < 0)
+      throw new UnprocessableEntityException("marksPerQuestion must be non-negative");
     if (dto.negativeMarksPerQuestion !== undefined && dto.negativeMarksPerQuestion < 0)
       throw new UnprocessableEntityException("negativeMarksPerQuestion must be non-negative");
     if ((dto.questionSelectionMode ?? "FIXED") === "RANDOM" && (!dto.questionCount || !dto.selectionFilters))
@@ -345,17 +346,20 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
     const mode = dto.questionSelectionMode ?? existing.questionSelectionMode;
     const count = dto.questionCount ?? existing.questionCount;
     const mappedCount = await this.prisma.assessmentQuestion.count({ where: { sectionId } });
-    if (mode === "RANDOM" && mappedCount) throw new ConflictException("Remove fixed question mappings before switching the section to RANDOM selection");
+    if (mode === "RANDOM" && mappedCount)
+      throw new ConflictException("Remove fixed question mappings before switching the section to RANDOM selection");
     if (mode === "FIXED" && count !== null && count !== undefined && mappedCount > count)
       throw new UnprocessableEntityException("questionCount cannot be less than the existing fixed mappings");
-    if (dto.marksPerQuestion !== undefined && dto.marksPerQuestion < 0) throw new UnprocessableEntityException("marksPerQuestion must be non-negative");
+    if (dto.marksPerQuestion !== undefined && dto.marksPerQuestion < 0)
+      throw new UnprocessableEntityException("marksPerQuestion must be non-negative");
     if (dto.negativeMarksPerQuestion !== undefined && dto.negativeMarksPerQuestion < 0)
       throw new UnprocessableEntityException("negativeMarksPerQuestion must be non-negative");
     if (mode === "RANDOM" && (dto.questionSelectionMode === "RANDOM" || dto.questionCount !== undefined)) {
       const filters = dto.selectionFilters ?? existing.selectionFilters;
       if (!filters) throw new UnprocessableEntityException("RANDOM sections require selectionFilters");
       const pool = await this.questions.searchCandidates({ ...(filters as object), page: 1, pageSize: 1 });
-      if (!count || pool.pagination.total < count) throw new UnprocessableEntityException("The eligible published question pool is smaller than questionCount");
+      if (!count || pool.pagination.total < count)
+        throw new UnprocessableEntityException("The eligible published question pool is smaller than questionCount");
     }
     return {
       data: await this.prisma.assessmentSection.update({
@@ -402,9 +406,13 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
     const current = await this.prisma.assessmentQuestion.count({ where: { sectionId } });
     const existing = await this.prisma.assessmentQuestion.findMany({ where: { sectionId }, select: { questionVersionId: true } });
     const submittedVersionIds = dto.questions.map((item) => item.questionVersionId);
-    if (new Set(submittedVersionIds).size !== submittedVersionIds.length || submittedVersionIds.some((versionId) => existing.some((item) => item.questionVersionId === versionId)))
+    if (
+      new Set(submittedVersionIds).size !== submittedVersionIds.length ||
+      submittedVersionIds.some((versionId) => existing.some((item) => item.questionVersionId === versionId))
+    )
       throw new ConflictException("A question version can only be mapped once per section");
-    if (section.questionSelectionMode !== "FIXED") throw new ConflictException("Fixed question mappings cannot be added to a RANDOM section");
+    if (section.questionSelectionMode !== "FIXED")
+      throw new ConflictException("Fixed question mappings cannot be added to a RANDOM section");
     if (section.questionCount !== null && current + dto.questions.length > section.questionCount)
       throw new UnprocessableEntityException("Question mappings exceed the configured section question count");
     const data = [];
@@ -415,7 +423,8 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
       const language = languages?.find((l) => l.languageCode === ref.languageCode || l.language_code === ref.languageCode);
       if (!language) throw new UnprocessableEntityException(`Question ${ref.questionId} has no ${ref.languageCode} translation`);
       const answers = language.answer ?? language.answerJson;
-      if (!answers || typeof answers !== "object") throw new UnprocessableEntityException(`Published question ${ref.questionId} has no usable answer snapshot`);
+      if (!answers || typeof answers !== "object")
+        throw new UnprocessableEntityException(`Published question ${ref.questionId} has no usable answer snapshot`);
       const content = { ...language };
       delete content.answer;
       delete content.answerJson;
@@ -503,17 +512,19 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
     await this.requireDraftVersion(id, versionId);
     await this.requireSection(versionId, sectionId);
     const pool = await this.questions.searchCandidates({ ...filters, page: 1, pageSize: 100 });
-    if (pool.pagination.total < count) throw new UnprocessableEntityException("Requested preview count exceeds the eligible published question pool");
+    if (pool.pagination.total < count)
+      throw new UnprocessableEntityException("Requested preview count exceeds the eligible published question pool");
     const candidates = [...pool.data];
     for (let i = candidates.length - 1; i > 0; i--) {
       const j = randomInt(i + 1);
       [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
     }
-    if (candidates.length < count) throw new UnprocessableEntityException("The candidate page is too small for this preview; narrow the filters or page size");
+    if (candidates.length < count)
+      throw new UnprocessableEntityException("The candidate page is too small for this preview; narrow the filters or page size");
     return { data: candidates.slice(0, count), preview: true, persisted: false, poolSize: pool.pagination.total };
   }
   /** Validates that a draft is complete enough to submit or publish, grouping findings by section. */
-  async validateVersion(id: string, versionId: string) {
+  async validateVersion(id: string, versionId: string, actor?: InternalPrincipal, requestId = "assessment-validation") {
     const version = await this.getVersionForLifecycle(id, versionId);
     const errors: Array<{ code: string; message: string; sectionId?: string }> = [];
     const warnings: Array<{ code: string; message: string; sectionId?: string }> = [];
@@ -574,7 +585,7 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
       if (!section.durationSeconds && !version.durationSeconds)
         warnings.push({ code: "SECTION_DURATION_UNSET", message: "Section has no duration override.", sectionId: section.id });
     }
-    return {
+    const result = {
       data: {
         assessmentId: id,
         versionId,
@@ -589,6 +600,17 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
         totals: { sections: version.sections.length, questions: totalQuestions, marks: totalMarks },
       },
     };
+    if (actor)
+      await this.audit.record({
+        actorUserId: actor.id,
+        action: AuditAction.ASSESSMENT_VALIDATED,
+        resourceType: "assessment_version",
+        resourceId: versionId,
+        requestId,
+        result: result.data.valid ? "SUCCESS" : "FAILURE",
+        metadata: { valid: result.data.valid, error_count: errors.length, warning_count: warnings.length },
+      });
+    return result;
   }
   /** Returns a learner-safe preview without answer snapshots or attempt creation. */
   async previewVersion(id: string, versionId: string) {
@@ -635,12 +657,21 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
         details: validation.data.errors,
       });
     const version = await this.requireDraftVersion(id, versionId);
-    const workflow = await this.workflow.startResourceWorkflow("ASSESSMENT_VERSION", versionId, "ASSESSMENT_REVIEW", actor.id);
+    const workflowResult = await this.workflow.submit({
+      resourceType: "ASSESSMENT_VERSION",
+      resourceId: versionId,
+      workflowType: "ASSESSMENT_REVIEW",
+      actorUserId: actor.id,
+      comments: dto.comments,
+      requestId,
+    });
+    const workflow = workflowResult.data;
     const data = await this.prisma.$transaction(async (tx) => {
-      await tx.assessmentVersion.update({
-        where: { id: version.id },
+      const changed = await tx.assessmentVersion.updateMany({
+        where: { id: version.id, assessmentId: id, status: { in: ["DRAFT", "CHANGES_REQUESTED"] } },
         data: { status: "IN_REVIEW", workflowReferenceId: workflow.id, submittedAt: new Date() },
       });
+      if (changed.count !== 1) throw new ConflictException("Assessment version changed while review submission was starting");
       await tx.assessment.update({ where: { id }, data: { status: "IN_REVIEW", updatedBy: actor.id } });
       await this.audit.record(
         {
@@ -670,12 +701,14 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
     if (version.status !== "IN_REVIEW" || !version.workflowReferenceId)
       throw new ConflictException("Only a version currently in review can receive a workflow decision");
     const nextStatus = dto.action === "APPROVE" ? "APPROVED" : dto.action === "REQUEST_CHANGES" ? "CHANGES_REQUESTED" : "REJECTED";
-    await this.workflow.decision(version.workflowReferenceId, nextStatus === "REJECTED" ? "REJECTED" : nextStatus);
+    await this.workflow.decide("ASSESSMENT_VERSION", versionId, nextStatus, actor.id, dto.comments, requestId);
     const data = await this.prisma.$transaction(async (tx) => {
-      const saved = await tx.assessmentVersion.update({
-        where: { id: versionId },
+      const changed = await tx.assessmentVersion.updateMany({
+        where: { id: versionId, assessmentId: id, status: "IN_REVIEW", workflowReferenceId: version.workflowReferenceId },
         data: { status: nextStatus, ...(dto.action === "APPROVE" ? { approvedAt: new Date() } : {}) },
       });
+      if (changed.count !== 1) throw new ConflictException("Assessment version changed while the workflow decision was being recorded");
+      const saved = await tx.assessmentVersion.findUniqueOrThrow({ where: { id: versionId } });
       await tx.assessment.update({ where: { id }, data: { status: nextStatus, updatedBy: actor.id } });
       await this.audit.record(
         {
@@ -697,6 +730,7 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
   async publish(id: string, versionId: string, dto: PublishAssessmentDto, actor: InternalPrincipal, requestId: string) {
     // Publication requires an approved, still-valid immutable version. A future schedule is stored for the idempotent poller.
     const version = await this.getVersionForLifecycle(id, versionId);
+    if (version.assessment.status === "ARCHIVED") throw new ConflictException("Archived assessments cannot be published");
     if (version.status !== "APPROVED") throw new ConflictException("Only an approved assessment version can be published");
     const validation = await this.validateVersion(id, versionId);
     if (!validation.data.valid)
@@ -708,6 +742,12 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
     const scheduledAt = dto.scheduledAt ? new Date(dto.scheduledAt) : null;
     if (scheduledAt && scheduledAt <= new Date()) throw new UnprocessableEntityException("scheduledAt must be in the future");
     const publication = await this.prisma.$transaction(async (tx) => {
+      const nextVersionStatus = scheduledAt ? "SCHEDULED" : "PUBLISHED";
+      const changed = await tx.assessmentVersion.updateMany({
+        where: { id: versionId, assessmentId: id, status: "APPROVED" },
+        data: { status: nextVersionStatus, ...(!scheduledAt ? { publishedAt: new Date() } : {}) },
+      });
+      if (changed.count !== 1) throw new ConflictException("Only an approved version can be published or scheduled");
       const record = await tx.assessmentPublication.create({
         data: {
           assessmentId: id,
@@ -719,15 +759,17 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
         },
       });
       if (scheduledAt) {
-        await tx.assessmentVersion.update({ where: { id: versionId }, data: { status: "SCHEDULED" } });
-        await tx.assessment.update({ where: { id }, data: { status: "SCHEDULED", updatedBy: actor.id } });
+        await tx.assessment.update({
+          where: { id },
+          data: { status: version.assessment.currentPublishedVersionId ? "PUBLISHED" : "SCHEDULED", updatedBy: actor.id },
+        });
       } else {
         await this.promotePublishedVersion(tx, id, versionId, actor.id);
       }
       await this.audit.record(
         {
           actorUserId: actor.id,
-          action: AuditAction.ASSESSMENT_PUBLISHED,
+          action: scheduledAt ? AuditAction.ASSESSMENT_PUBLICATION_SCHEDULED : AuditAction.ASSESSMENT_PUBLISHED,
           resourceType: "assessment_version",
           resourceId: versionId,
           requestId,
@@ -741,7 +783,7 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
     return { data: publication };
   }
   /** Archives an assessment and cancels scheduled publications without deleting attempt/result history. */
-  async archive(id: string, actor: InternalPrincipal, requestId: string) {
+  async archive(id: string, actor: InternalPrincipal, requestId: string, reason?: string) {
     // Archiving preserves assessment/version history and cancels pending scheduled publications.
     const assessment = await this.requireAssessment(id);
     if (assessment.status === "ARCHIVED") throw new ConflictException("Assessment is already archived");
@@ -756,7 +798,12 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
           where: { id: { in: scheduledVersions.map((item) => item.versionId) }, status: "SCHEDULED" },
           data: { status: "APPROVED" },
         });
-      const saved = await tx.assessment.update({ where: { id }, data: { status: "ARCHIVED", updatedBy: actor.id } });
+      const changed = await tx.assessment.updateMany({
+        where: { id, deletedAt: null, status: { not: "ARCHIVED" } },
+        data: { status: "ARCHIVED", updatedBy: actor.id },
+      });
+      if (changed.count !== 1) throw new ConflictException("Assessment was archived or deleted while the archive was being recorded");
+      const saved = await tx.assessment.findUniqueOrThrow({ where: { id } });
       await this.audit.record(
         {
           actorUserId: actor.id,
@@ -765,6 +812,7 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
           resourceId: id,
           requestId,
           result: "SUCCESS",
+          metadata: { reason: reason?.trim() || null },
         },
         tx,
       );
@@ -842,7 +890,8 @@ export class AssessmentService implements OnModuleInit, OnModuleDestroy {
   private async requireDraftVersion(id: string, versionId: string) {
     const version = await this.prisma.assessmentVersion.findFirst({ where: { id: versionId, assessmentId: id } });
     if (!version) throw new NotFoundException("Assessment version not found");
-    if (version.status !== "DRAFT") throw new ConflictException("Published and reviewed assessment versions are immutable");
+    if (version.status !== "DRAFT" && version.status !== "CHANGES_REQUESTED")
+      throw new ConflictException("Only draft or changes-requested assessment versions can be edited");
     return version;
   }
   private async requireSection(versionId: string, sectionId: string) {

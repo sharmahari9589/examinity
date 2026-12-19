@@ -7,6 +7,7 @@ import {
   IsDateString,
   IsIn,
   IsInt,
+  MaxLength,
   IsObject,
   IsOptional,
   IsString,
@@ -147,9 +148,8 @@ export class AssessmentWorkflowActionDto {
   @IsOptional() @IsString() comments?: string;
 }
 export class PublishAssessmentDto {
-  @IsUUID() versionId!: string;
   @IsOptional() @IsDateString() scheduledAt?: string;
 }
 export class ArchiveAssessmentDto {
-  @IsOptional() @IsString() reason?: string;
+  @IsOptional() @IsString() @MaxLength(1000) reason?: string;
 }
